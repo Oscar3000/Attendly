@@ -82,7 +82,8 @@ async function attempt(
   // the same code at the same moment can't both pass it. Checking in counts as confirming
   const updated = await tx.$queryRaw<{ admittedCount: number }[]>`
     UPDATE "invitations"
-    SET "admittedCount" = "admittedCount" + ${requested}, "status" = 'CONFIRMED', "updatedAt" = NOW()
+    SET "admittedCount" = "admittedCount" + ${requested}, "status" = 'CONFIRMED',
+        "respondedAt" = COALESCE("respondedAt", NOW()), "updatedAt" = NOW()
     WHERE "id" = ${found.id}
       AND "status" NOT IN ('DECLINED', 'RESCINDED')
       AND "admittedCount" + ${requested} <= "plusOne" + 1
@@ -209,6 +210,9 @@ export const checkInRepo = {
             "status" = CASE
               WHEN "admittedCount" - ${checkIn.count} <= 0 AND "status" = 'CONFIRMED'
               THEN 'PENDING'::"rsvp_status" ELSE "status" END,
+            "respondedAt" = CASE
+              WHEN "admittedCount" - ${checkIn.count} <= 0 AND "status" = 'CONFIRMED'
+              THEN NULL ELSE "respondedAt" END,
             "updatedAt" = NOW()
         WHERE "id" = ${checkIn.invitationId}`;
       return true;

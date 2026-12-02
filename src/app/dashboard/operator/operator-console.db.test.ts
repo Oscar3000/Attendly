@@ -92,6 +92,11 @@ describe("the Overview page", () => {
     expect(page).toContain(">You<");
     // Every role is described
     for (const label of ["Owner", "Admin", "Support"]) expect(page).toContain(`>${label}<`);
+    // And the platform numbers (T-706), for every role
+    expect(page).toContain("LAST 30 DAYS");
+    for (const label of ["Sign-ups", "Events created", "Invitations", "Replies", "Check-ins"]) {
+      expect(page).toContain(`>${label}<`);
+    }
   });
 });
 

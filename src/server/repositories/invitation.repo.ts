@@ -97,6 +97,11 @@ async function update(
   if (updates.status === "pending") {
     data.admittedCount = 0;
     data.checkIns = { deleteMany: {} };
+    data.respondedAt = null;
+  } else if (updates.status !== undefined) {
+    // A reply is when the status changes, not every save of the form (T-706)
+    const current = await prisma.invitation.findUnique({ where, select: { status: true } });
+    if (current && current.status !== data.status) data.respondedAt = new Date();
   }
 
   try {
@@ -149,6 +154,8 @@ export const invitationRepo = {
         eventId: event.id,
         status: convertToPrismaStatus(invitation.status),
         plusOne: invitation.plusOne ?? 0,
+        // Added already answered: that counts as the reply (T-706)
+        respondedAt: invitation.status === "pending" ? null : new Date(),
       },
       include: withEvent,
     });

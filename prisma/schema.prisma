@@ -17,6 +17,9 @@ model Invitation {
   accessToken   String     @unique
   // People admitted at the door so far (T-504), at most plusOne + 1
   admittedCount Int        @default(0)
+  // When the status last left pending (T-706): set by a host's change or a check-in, cleared
+  // when it goes back to pending. Rows from before T-706 were backfilled from updatedAt
+  respondedAt   DateTime?
   checkIns      CheckIn[]
   // Deleting an event deletes its invitations
   eventId       String
