@@ -29,10 +29,15 @@ type Handler = (request: NextRequest, context: { params: Promise<object> }) => P
  * - "own": works on the caller's own data (or creates for them); may succeed, but must not
  *   reveal or touch the victim's data
  * - "not tenant data": no event or invitation data behind it
+ * - "operator": the staff console's API (Phase 7); every method must give a plain account a
+ *   404, so the console doesn't announce itself. Every route under /api/operator/ needs it
  */
 type Policy = "victim" | "own" | "not tenant data";
 
-const ROUTE_POLICY: Record<string, Partial<Record<Method, Policy>> | "not tenant data"> = {
+const ROUTE_POLICY: Record<
+  string,
+  Partial<Record<Method, Policy>> | "not tenant data" | "operator"
+> = {
   "/api/events/[eventId]": { PUT: "victim" },
   "/api/events/[eventId]/cover": { POST: "victim", DELETE: "victim" },
   "/api/events/[eventId]/invitations": { GET: "victim", POST: "victim" },
@@ -72,7 +77,7 @@ const METHODS: Method[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 const attacks = routes
   .flatMap(({ path, handlers }) => {
     const policy = ROUTE_POLICY[path];
-    if (!policy || policy === "not tenant data") return [];
+    if (!policy || policy === "not tenant data" || policy === "operator") return [];
     return METHODS.flatMap((method) => {
       const handler = handlers[method];
       const expectation = policy[method];
@@ -80,6 +85,16 @@ const attacks = routes
     });
   })
   .sort((a, b) => Number(a.expectation === "own") - Number(b.expectation === "own"));
+
+// Every method of every operator route
+const operatorRoutes = routes.flatMap(({ path, handlers }) =>
+  ROUTE_POLICY[path] === "operator"
+    ? METHODS.flatMap((method) => {
+        const handler = handlers[method];
+        return handler ? [{ path, method, handler }] : [];
+      })
+    : [],
+);
 
 // Bodies valid enough that only authorization can stop them. A function gets the victim's
 // data, e.g. their guest's ticket token to scan
@@ -113,6 +128,7 @@ const VICTIM = {
   doorHelper: "Victim's door helper Ben",
 };
 
+let victimUserId = "";
 let victimEvent: Event;
 let victimInvitationId = "";
 let victimToken = "";
@@ -127,6 +143,7 @@ beforeAll(() => {
 beforeEach(async () => {
   await sessionCookieFor(VICTIM.email);
   const victim = await prisma.user.findUniqueOrThrow({ where: { email: VICTIM.email } });
+  victimUserId = victim.id;
   victimEvent = await eventRepo.create(victim.id, {
     slug: "victim-wedding",
     type: "WEDDING",
@@ -184,13 +201,18 @@ describe("route coverage", () => {
   it("classifies every API route and method", () => {
     const unclassified = routes.flatMap(({ path, handlers }) => {
       const policy = ROUTE_POLICY[path];
-      if (policy === "not tenant data") return [];
+      if (policy === "not tenant data" || policy === "operator") return [];
       return METHODS.filter((method) => handlers[method] && !policy?.[method]).map(
         (method) => `${method} ${path}`,
       );
     });
 
     expect(unclassified, "add these to ROUTE_POLICY with their isolation behaviour").toEqual([]);
+    const operatorPaths = routes.map((route) => route.path).filter(isOperatorPath);
+    expect(
+      operatorPaths.filter((path) => ROUTE_POLICY[path] !== "operator"),
+      'routes under /api/operator/ must be "operator" in ROUTE_POLICY',
+    ).toEqual([]);
     // Guards against the glob silently matching nothing
     expect(routes.map((route) => route.path)).toContain("/api/events/[eventId]/invitations");
   });
@@ -291,6 +313,32 @@ describe("another account attacking", () => {
     expect(page).toContain("Attacker's own event");
     expect(page).not.toContain(VICTIM.eventTitle);
     expect(page).not.toContain(victimEvent.id);
+  });
+});
+
+function isOperatorPath(path: string): boolean {
+  return path === "/api/operator" || path.startsWith("/api/operator/");
+}
+
+describe("a plain account calling the operator API (T-701)", () => {
+  it("gets a 404 from every route under /api/operator/", async () => {
+    const cookie = await sessionCookieFor("plain@example.com");
+    const failures: string[] = [];
+
+    for (const { path, method, handler } of operatorRoutes) {
+      const response = await handler(
+        new NextRequest(`http://localhost${path}`, {
+          method,
+          headers: { cookie },
+          ...(method === "GET" || method === "DELETE" ? {} : { body: "{}" }),
+        }),
+        // Any dynamic segment gets an id that exists: the victim's user
+        { params: Promise.resolve({ id: victimUserId, userId: victimUserId }) },
+      );
+      if (response.status !== 404) failures.push(`${method} ${path} -> ${response.status}`);
+    }
+
+    expect(failures).toEqual([]);
   });
 });
 

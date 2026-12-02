@@ -33,7 +33,7 @@ npm run test:db:down     # Stop test Postgres
 npm run db:migrate       # Prisma migrate dev
 npm run db:studio        # Prisma Studio
 npm run db:reset         # Reset database (then runs the seed)
-npm run db:seed          # Create an account from ADMIN_EMAIL / ADMIN_PASSWORD (script inputs, + app env); idempotent
+npm run db:seed          # Create an account from ADMIN_EMAIL / ADMIN_PASSWORD and/or make OPERATOR_EMAIL an operator owner (script inputs, + app env); idempotent
 npm run docker:up        # Docker Compose up
 npm run docker:down      # Docker Compose down
 npm run docker:logs      # View container logs
@@ -72,6 +72,7 @@ src/
     landing/                  # The product landing page at / (sign-up CTA, or "Your events" when signed in)
   lib/
     types.ts                  # TypeScript interfaces
+    operator-roles.ts         # Staff roles (owner, admin, support) and their permissions; shared by server and auth client
     utils.ts                  # Formatting, QR generation, status helpers
     invitation-image.ts       # The downloadable/shareable invitation image (canvas), from the event's details
   server/                     # Server-only code (`import 'server-only'`)
@@ -95,15 +96,16 @@ src/middleware.ts              # Account route protection (session cookie presen
 - `CheckIn` (`check_ins`): id (cuid), invitationId → Invitation, eventId → Event (both cascade delete), count, checkedInByUserId? → User or doorLinkId? → DoorLink (both set null), createdAt. One row per admission at the door (T-504)
 - `DoorLink` (`door_links`): id (cuid), eventId → Event (cascade delete), name, tokenHash (SHA-256 of the token in `/door/<token>`; the token is shown once), createdAt, revokedAt?, expiresAt. A door helper's check-in link (T-506)
 - `EventImage` (`event_images`): id (uuid), eventId → Event (cascade delete), bytes (re-encoded WebP), contentType, createdAt. Uploaded covers, served at `/uploads/<id>.webp`
-- Better Auth tables: `users`, `sessions`, `accounts`, `verifications` (create users through Better Auth, never with Prisma directly)
+- Better Auth tables: `users`, `sessions`, `accounts`, `verifications` (create users through Better Auth, never with Prisma directly). The admin plugin adds `role` ("user", or a staff role; null on older accounts means "user"), `banned`, `banReason`, `banExpires` to `users` and `impersonatedBy` to `sessions`
 
 ## Auth Flow
 
 - **Accounts**: Better Auth email + password (`/signup`, `/login`), endpoints at `/api/auth/*`, server instance from `getAuth()` in `src/server/auth/auth.ts`, client in `src/lib/auth-client.ts`
 - **Dashboard pages** (`/dashboard/events/[eventId]/*`) and the event API (`/api/events/...`): owning the event is the permission; other accounts get 404, signed-out users go to `/login` (pages) or get 401 (API)
 - **Guests and door helpers** have no accounts: a guest's ticket link (`/e/<slug>/i/<token>`) and a door helper's link (`/door/<token>`) carry the credential in the URL. The shared-PIN flow was removed in T-508a
+- **Operators** (Attendly staff, Phase 7): Better Auth's `admin` plugin with three roles from `src/lib/operator-roles.ts`: owner (everything, incl. staff and billing), admin (verify, suspend, placements, ban, impersonate) and support (read, resolve reports). Operators can never impersonate each other. The first owner comes from `OPERATOR_EMAIL` in `npm run db:seed`
 - Session helpers live in `src/server/auth/current-user.ts`: `getCurrentUser()` and `requireUser()` (401). Route handlers pass `request.headers`; pages and server actions call them without arguments
-- **Middleware** is optimistic for accounts: it only checks a Better Auth session cookie is present (`getSessionCookie()`), redirecting to `/login` (pages) or returning 401 (API). It only covers `/dashboard` and `/api/events`
+- **Middleware** is optimistic for accounts: it only checks a Better Auth session cookie is present (`getSessionCookie()`), redirecting to `/login` (pages) or returning 401 (API). It only covers `/dashboard`, `/api/events` and `/api/operator`
 
 ## Environment Variables
 
@@ -115,13 +117,15 @@ All required variables are validated at startup (`src/instrumentation.ts` -> `sr
 - `NEXT_PUBLIC_BASE_URL` - App URL for QR codes (default: http://localhost:3000)
 - `RESEND_API_KEY`, `EMAIL_FROM` - Send email through Resend (`EMAIL_FROM` like `Attendly <hello@yourdomain.com>`, on a domain verified in Resend). Optional: without them, development logs emails (with their links) to the console, and production skips them (sign-up still works; verification and password-reset emails aren't sent, and the verify banner is hidden)
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` - Google sign-in (OAuth client from Google Cloud; redirect URI `BETTER_AUTH_URL/api/auth/callback/google`). Optional, both or neither: without them the "Continue with Google" button is hidden
-- `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` - Only inputs to `npm run db:seed`: the account's email, password (8+ characters) and optional display name (default `Admin`); not app settings
+- `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME`, `OPERATOR_EMAIL` - Only inputs to `npm run db:seed`, not app settings: the account to create (email, password of 8+ characters, optional display name, default `Admin`) and the account to make an operator owner (created by the seed or already signed up). Set `ADMIN_EMAIL`, `OPERATOR_EMAIL` or both
 
 ## Key Patterns
 
 - Event times are stored in UTC with an IANA `timezone`; hosts enter wall-clock times. Convert with `zonedTimeToUtc()` (and back to a form value with `utcToZonedLocal()`) and display with `formatEventDateTime()` / `formatEventDate()` / `formatEventTime()` from `src/lib/timezones.ts`; invitations carry `eventTimezone` for this (built on `Intl`, no date library)
 
 - Event-scoped code calls `requireEventOwner(eventId, headers?)` (`src/server/events/require-event-owner.ts`): 401 when signed out, the same 404 for a missing event and someone else's event, and returns `{ user, event }`. Ownership is the only permission; every account has the same powers
+
+- Operator pages, server actions and routes call `requireOperator(permission?, headers?)` (`src/server/auth/require-operator.ts`), e.g. `requireOperator({ vendor: ["verify"] }, request.headers)`: with headers 401 signed out, 404 for a non-operator, 403 without the permission; without headers (pages, actions) `/login` or a 404 page. `getOperator()` returns `{ user, role }` or null for pages that only change what they show. Permission checks never live in components. Console pages go under `/dashboard/operator/*`, their API under `/api/operator/*`
 
 - App screens use the design tokens (`bg-ink`, `text-slate`, `font-display`) and the components in `src/components/ui/`; add a `Button` variant rather than overriding its colours with `className`. Ember and lime take ink text, never white. Motion is CSS only and stops under `prefers-reduced-motion` (a global rule in `globals.css`). Controls are at least 44px tall
 - Server Components by default; `'use client'` for interactive UI
@@ -135,4 +139,4 @@ All required variables are validated at startup (`src/instrumentation.ts` -> `sr
 - Wording that depends on the event type (wedding vs birthday vs corporate) comes from `copyFor(type)` in `src/lib/event-copy.ts`; don't hard-code "wedding" in guest-facing text
 - Pagination defaults: 10 items per page
 - Tests: Vitest, colocated as `*.test.ts` (unit) and `*.db.test.ts` (real Postgres, tables truncated before each test)
-- `src/app/api/tenant-isolation.db.test.ts` discovers every API route; a new route fails it until it's added to `ROUTE_POLICY` ("victim": must refuse another account's data, "own": works on the caller's data, or "not tenant data")
+- `src/app/api/tenant-isolation.db.test.ts` discovers every API route; a new route fails it until it's added to `ROUTE_POLICY` ("victim": must refuse another account's data, "own": works on the caller's data, "operator": every route under `/api/operator/`, must 404 for a plain account, or "not tenant data")

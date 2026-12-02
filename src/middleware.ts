@@ -4,7 +4,7 @@ import { getSessionCookie } from "better-auth/cookies";
 /**
  * Account routes need a session. Optimistic: this only checks that a Better Auth session
  * cookie is present (no DB call here); route handlers and pages verify the session and event
- * ownership themselves. Guest tickets (/e/[slug]/i/[token]) and door helper links (/door/[token])
+ * ownership (or the operator role, /api/operator) themselves. Guest tickets (/e/[slug]/i/[token]) and door helper links (/door/[token])
  * carry their own credential in the URL, so they don't come through here
  */
 export async function middleware(request: NextRequest) {
@@ -18,5 +18,5 @@ export async function middleware(request: NextRequest) {
 
 // (/admin redirects to /dashboard in next.config.ts, before middleware runs)
 export const config = {
-  matcher: ["/dashboard/:path*", "/api/events/:path*"],
+  matcher: ["/dashboard/:path*", "/api/events/:path*", "/api/operator/:path*"],
 };
