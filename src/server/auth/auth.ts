@@ -6,9 +6,11 @@ import "server-only";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
+import { admin } from "better-auth/plugins/admin";
 import { prisma } from "@/server/db/client";
 import { sendEmail } from "@/server/email/send-email";
 import { getEnv } from "@/server/env";
+import { OPERATOR_ROLES, operatorAc, roles } from "@/lib/operator-roles";
 import { changeEmailConfirmation, resetPasswordEmail, verificationEmail } from "./auth-emails";
 
 function createAuth() {
@@ -54,8 +56,18 @@ function createAuth() {
           },
         }
       : {},
-    // Lets server actions set auth cookies; keep it last in the plugin list
-    plugins: [nextCookies()],
+    plugins: [
+      // Staff roles (Phase 7): adds role and ban columns to users, impersonatedBy to sessions.
+      // Listing every operator role as an admin role stops operators impersonating each other
+      admin({
+        ac: operatorAc,
+        roles,
+        adminRoles: [...OPERATOR_ROLES],
+        impersonationSessionDuration: 60 * 60,
+      }),
+      // Lets server actions set auth cookies; keep it last in the plugin list
+      nextCookies(),
+    ],
   });
 }
 

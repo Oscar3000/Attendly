@@ -22,7 +22,7 @@ Goal: turn Attendly from a single hard-coded wedding into a product any host can
 | 4     | Remove hard-coded content / theming                     | T-401 – T-410   | ✅ Done     |
 | 5     | Guest tickets & door check-in                           | T-501 – T-510   | ✅ Done     |
 | 6     | App redesign                                            | T-601 – T-622   | ✅ Done     |
-| 7     | Operator console (staff role, users, audit)             | T-701 – T-707   | Not started |
+| 7     | Operator console (staff role, users, audit)             | T-701 – T-707   | In progress |
 | 8     | Vendors (directory, verification, calendar, placements) | T-801 – T-818   | Not started |
 | 9     | Product features                                        | T-901 – T-911   | Not started |
 | 10    | Ops, compliance, launch                                 | T-1001 – T-1010 | Not started |
@@ -855,7 +855,7 @@ It is built in two halves. **The foundation (T-701 to T-703) comes before vendor
 **Decisions:**
 
 - **Better Auth's `admin` plugin provides the role.** It adds `role`, `banned`, `banReason` and `banExpires` to `users`, with list-users, ban and impersonation endpoints and an access-control helper for custom roles. An env allowlist would be quicker but gives no roles, no impersonation and no column other features can check.
-- **Three staff roles**, defined once in `src/server/auth/operator-roles.ts` with the plugin's access control: **owner** (everything, plus managing staff, pricing and refunds), **admin** (verify, suspend, grant placements, ban users) and **support** (read everything, reply to reports, impersonate to reproduce a problem). Ordinary accounts have the plugin's default `user` role, which the app never checks for anything.
+- **Three staff roles**, defined once in `src/lib/operator-roles.ts` (shared with the auth client) with the plugin's access control: **owner** (everything, plus managing staff, pricing and refunds), **admin** (verify, suspend, grant placements, ban users) and **support** (read everything, reply to reports, impersonate to reproduce a problem). Ordinary accounts have the plugin's default `user` role, which the app never checks for anything.
 - **One guard.** `requireOperator(permission?, headers?)` next to `requireUser()`: 401 signed out, 404 for a non-operator (a staff console shouldn't announce itself), 403 for an operator without the permission. Every operator page, server action and route handler calls it; permission checks never live in components.
 - **Every operator write is audited.** An `OperatorAction` row per action, written by the same code that performs it, so the trail can't be skipped.
 
@@ -866,7 +866,7 @@ It is built in two halves. **The foundation (T-701 to T-703) comes before vendor
 - Console screens use the design tokens and `src/components/ui/`; dense tables are fine, the console is a tool, not a brochure. Controls still meet the 44px rule. **Design reference:** the "Operator console" row of the [Attendly Redesign canvas](https://claude.ai/artifact/CvNvBPaDHDmbCG8esViPUX): verifications, users and staff, and overview with placements, reports and audit.
 - Impersonation is for support, time-limited, shows a banner on every page while active, and is audited with the target user. Operators can never impersonate another operator.
 
-### T-701 · Operator role: Better Auth admin plugin, guard and first owner · M
+### ✅ T-701 · Operator role: Better Auth admin plugin, guard and first owner · M
 
 - Add the `admin` plugin to `getAuth()` (server) and `createAuthClient()` (client) with the three roles from the decisions. Migration adds the plugin's columns to `users`.
 - `requireOperator(permission?, headers?)` in `src/server/auth/`, plus `getOperator()` for pages that only change what they show.

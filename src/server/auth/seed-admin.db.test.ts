@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/server/db/client";
-import { seedAdmin } from "./seed-admin";
+import { seedAdmin, seedOperatorOwner } from "./seed-admin";
 
 beforeAll(() => {
   vi.stubEnv("ADMIN_PASSWORD", "correct-horse");
@@ -33,5 +33,32 @@ describe("seedAdmin", () => {
 
     expect(await prisma.user.count()).toBe(1);
     expect((await prisma.account.findFirstOrThrow()).password).toBe(before.password);
+  });
+});
+
+describe("seedOperatorOwner (OPERATOR_EMAIL)", () => {
+  it("makes the account the seed just created an owner", async () => {
+    await seedAdmin(admin);
+    await expect(seedOperatorOwner("admin@example.com")).resolves.toBe("promoted");
+    expect((await prisma.user.findFirstOrThrow()).role).toBe("owner");
+  });
+
+  it("promotes an existing account, matching the email case-insensitively", async () => {
+    await seedAdmin({ ...admin, email: "host@example.com" });
+    await prisma.user.updateMany({ data: { role: "support" } });
+
+    await expect(seedOperatorOwner("Host@Example.com")).resolves.toBe("promoted");
+    expect((await prisma.user.findFirstOrThrow()).role).toBe("owner");
+  });
+
+  it("is idempotent", async () => {
+    await seedAdmin(admin);
+    await seedOperatorOwner(admin.email);
+    await expect(seedOperatorOwner(admin.email)).resolves.toBe("already owner");
+  });
+
+  it("fails for an email with no account, creating nothing", async () => {
+    await expect(seedOperatorOwner("nobody@example.com")).rejects.toThrow("No account");
+    expect(await prisma.user.count()).toBe(0);
   });
 });

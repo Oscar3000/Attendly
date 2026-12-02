@@ -17,7 +17,7 @@ const passedThrough = (response: Response) => response.headers.get("x-middleware
 const session_token = "any-value";
 const sessionCookie = { "better-auth.session_token": session_token };
 
-describe("account routes (/dashboard, /api/events)", () => {
+describe("account routes (/dashboard, /api/events, /api/operator)", () => {
   it("lets a request with a session cookie through", async () => {
     expect(passedThrough(await middleware(request("/dashboard", sessionCookie)))).toBe(true);
     expect(passedThrough(await middleware(request("/api/events/abc/metrics", sessionCookie)))).toBe(
@@ -34,6 +34,7 @@ describe("account routes (/dashboard, /api/events)", () => {
     expect(page.headers.get("location")).toBe("http://localhost/login");
 
     expect((await middleware(request("/api/events/abc/invitations"))).status).toBe(401);
+    expect((await middleware(request("/api/operator/users"))).status).toBe(401);
   });
 
   it("doesn't accept the old admin or PIN guest cookies", async () => {
@@ -43,6 +44,10 @@ describe("account routes (/dashboard, /api/events)", () => {
   });
 
   it("only runs for account routes: tickets and door links carry their own credential", () => {
-    expect(config.matcher).toEqual(["/dashboard/:path*", "/api/events/:path*"]);
+    expect(config.matcher).toEqual([
+      "/dashboard/:path*",
+      "/api/events/:path*",
+      "/api/operator/:path*",
+    ]);
   });
 });

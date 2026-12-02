@@ -140,14 +140,20 @@ railway run npx prisma migrate deploy
 
 Optional: anyone can sign up at `/signup`. The seed creates an account from the command line instead, e.g. the first host's (not from the Railway console: the production image has no `tsx`). Running it again leaves an existing account alone.
 
+It also makes the first **operator owner** (Attendly staff, who can then grant other staff roles from the console): set `OPERATOR_EMAIL` to the account's email. That account can be the one the same run creates, or one that already signed up, in which case `ADMIN_EMAIL` / `ADMIN_PASSWORD` can be left out:
+
+```bash
+railway run sh -c 'DATABASE_URL="<DATABASE_PUBLIC_URL>" OPERATOR_EMAIL="<email>" npm run db:seed'
+```
+
 ```bash
 railway run sh -c 'DATABASE_URL="<DATABASE_PUBLIC_URL>" ADMIN_EMAIL="<email>" ADMIN_PASSWORD="<password>" npm run db:seed'
 ```
 
 - `railway run` injects the app's variables. Setting the others inside `sh -c` makes them win over Railway's values.
-- `ADMIN_EMAIL` and `ADMIN_PASSWORD` are only inputs to this command (the account's email and password), not app settings.
+- `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `OPERATOR_EMAIL` are only inputs to this command, not app settings. Set `ADMIN_EMAIL`, `OPERATOR_EMAIL` or both.
 - `DATABASE_URL` must be the database's **public** URL: the Postgres service's `DATABASE_PUBLIC_URL` (`…proxy.rlwy.net:<port>`). The app's own `DATABASE_URL` points at `postgres.railway.internal`, which only resolves inside Railway.
-- `ADMIN_PASSWORD` needs 8+ characters.
+- `ADMIN_PASSWORD` needs 8+ characters. `OPERATOR_EMAIL` must belong to an existing account (or `ADMIN_EMAIL`).
 
 ---
 
