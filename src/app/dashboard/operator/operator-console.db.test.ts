@@ -65,16 +65,9 @@ describe("the console layout", () => {
     expect(page).toContain("Leave console");
     expect(page).toContain('aria-current="page"');
     expect(page).toContain("Overview");
-    // Sections are left out until their ticket builds them
-    for (const later of [
-      "Users",
-      "Vendors",
-      "Verifications",
-      "Placements",
-      "Reports",
-      "Staff",
-      "Audit",
-    ]) {
+    // Users (T-703) is open to support; sections are left out until their ticket builds them
+    expect(page).toContain('href="/dashboard/operator/users"');
+    for (const later of ["Vendors", "Verifications", "Placements", "Reports", "Staff", "Audit"]) {
       expect(page).not.toContain(`>${later}<`);
     }
     expect(page).toContain("content");

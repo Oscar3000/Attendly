@@ -57,6 +57,10 @@ function validationField(message: string | undefined): AuthField | undefined {
 // Better Auth redirects back from Google with ?error=<code> when sign-in doesn't complete
 export function oauthErrorMessage(code: string | undefined): string | undefined {
   if (!code) return undefined;
+  // Google sign-in for a banned account; the reason only comes with a password sign-in
+  if (code.toLowerCase() === "banned_user" || code.toLowerCase() === "banned") {
+    return "This account is suspended.";
+  }
   if (code === "account_not_linked") {
     return "An account with this email already exists. Log in with your password; Google sign-in works for it once the email is verified.";
   }
@@ -70,6 +74,11 @@ export function toAuthFormErrors(error: AuthClientError): AuthFormErrors {
   const invalidField =
     error.code === "VALIDATION_ERROR" ? validationField(error.message) : undefined;
   if (invalidField) return { fields: { [invalidField]: VALIDATION_MESSAGES[invalidField] } };
+
+  // A ban (T-703): the server's message carries the operator's reason, so show it as it is
+  if (error.code === "BANNED_USER") {
+    return { fields: {}, form: error.message || "This account is suspended." };
+  }
 
   if (error.status === 429) {
     return { fields: {}, form: "Too many attempts. Wait a minute and try again." };

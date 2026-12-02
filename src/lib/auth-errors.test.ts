@@ -63,6 +63,14 @@ describe("toAuthFormErrors", () => {
     expect(toAuthFormErrors({ status: 429 }).form).toMatch(/Too many attempts/);
   });
 
+  it("shows a banned account the server's message, which carries the reason (T-703)", () => {
+    const message = "This account is suspended. Reason: Fake listings";
+    expect(toAuthFormErrors({ code: "BANNED_USER", message, status: 403 })).toEqual({
+      fields: {},
+      form: message,
+    });
+  });
+
   it("falls back to a generic message without echoing the server's", () => {
     expect(
       toAuthFormErrors({ code: "FAILED_TO_CREATE_USER", message: "db exploded", status: 500 }),
@@ -77,6 +85,11 @@ describe("oauthErrorMessage", () => {
 
   it("explains an existing account that couldn't be linked", () => {
     expect(oauthErrorMessage("account_not_linked")).toMatch(/already exists/);
+  });
+
+  it("tells a banned account it's suspended", () => {
+    expect(oauthErrorMessage("BANNED_USER")).toBe("This account is suspended.");
+    expect(oauthErrorMessage("banned")).toBe("This account is suspended.");
   });
 
   it("falls back to a generic message", () => {
