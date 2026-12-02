@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/server/auth/current-user";
 import { eventRepo } from "@/server/repositories/event.repo";
 import { EventCardProvider } from "@/components/admin/event-card-context";
 import { EventHeader } from "@/components/admin/event-header";
-import { HideOnScanner } from "@/components/admin/hide-on-scanner";
+import { HideDashboardChrome } from "@/components/admin/hide-dashboard-chrome";
 import { EVENT_TYPE_LABELS } from "@/lib/event-copy";
 import { daysUntil, formatEventDateTime } from "@/lib/timezones";
 
@@ -35,7 +35,7 @@ export default async function EventDashboardLayout({
 
   return (
     <>
-      <HideOnScanner>
+      <HideDashboardChrome>
         <EventHeader
           eventId={event.id}
           slug={event.slug}
@@ -43,7 +43,7 @@ export default async function EventDashboardLayout({
           details={details}
           countdown={countdownLabel(daysUntil(event.date, event.timezone))}
         />
-      </HideOnScanner>
+      </HideDashboardChrome>
       <EventCardProvider
         event={{
           type: event.type,

@@ -875,7 +875,7 @@ It is built in two halves. **The foundation (T-701 to T-703) comes before vendor
 - Unit and DB tests for the guard: signed out, plain user, each role with and without the permission.
 - **Files:** ~9
 
-### T-702 · Console shell and the audit table · M
+### ✅ T-702 · Console shell and the audit table · M
 
 - `/dashboard/operator/layout.tsx` calls `requireOperator()` (404 otherwise) and renders the console navigation: Overview, Users, Vendors, Verifications, Placements, Reports, Staff, Audit. Sections whose ticket hasn't landed are left out of the nav, not stubbed.
 - An empty Overview page with the operator's role and a note of what each role may do. The app header shows an "Operator" link to anyone with an operator role.

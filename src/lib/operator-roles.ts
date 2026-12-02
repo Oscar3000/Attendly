@@ -74,6 +74,25 @@ export type OperatorRole = (typeof OPERATOR_ROLES)[number];
 
 export const roles = { owner, admin, support, user };
 
+// What each role may do, in words for the console (T-702). Keep in step with the roles above
+export const OPERATOR_ROLE_SUMMARIES: Record<OperatorRole, { label: string; summary: string }> = {
+  owner: {
+    label: "Owner",
+    summary:
+      "Everything an admin can do, plus managing staff, pricing and refunds. There is always at least one owner.",
+  },
+  admin: {
+    label: "Admin",
+    summary:
+      "Verifies and suspends vendors, grants placements, resolves reports, and bans or impersonates users.",
+  },
+  support: {
+    label: "Support",
+    summary:
+      "Reads everything in the console and resolves reports. Can't ban, impersonate or change anything else.",
+  },
+};
+
 // e.g. { vendor: ["verify"] }: every listed action is required
 export type OperatorPermission = {
   [Resource in keyof typeof operatorStatements]?: readonly (typeof operatorStatements)[Resource][number][];
