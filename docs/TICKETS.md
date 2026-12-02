@@ -891,7 +891,7 @@ It is built in two halves. **The foundation (T-701 to T-703) comes before vendor
 - **Depends on:** T-702
 - **Files:** ~10
 
-### T-704 · Staff: invite operators and set roles · M
+### ✅ T-704 · Staff: invite operators and set roles · M
 
 - `/dashboard/operator/staff` (owner only): the list of operators with their role and last sign-in; add a staff member by the email of an existing account, or send a sign-up link that grants the role on first sign-in (a `StaffInvite` table with a hashed token and expiry, like door links); change a role; remove the role. There must always be at least one owner, and an owner can't demote themself when they're the last.
 - Both sides get an email through `sendEmail()`. Every change is audited.

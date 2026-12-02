@@ -47,6 +47,7 @@ src/
     dashboard/                # The user's events (sign-in and email links land here); /admin/* redirects here
     dashboard/operator/       # Operator console (Phase 7): staff only, 404 for anyone else; own header and section nav (CONSOLE_SECTIONS in src/components/operator/)
     dashboard/operator/users/ # Search accounts, one account's page: ban / lift (admin, owner), impersonate (admin, owner); server actions in actions.ts
+    dashboard/operator/staff/ # Staff (owner only): list operators, add by email (an account at once, anyone else by invite), change or remove a role, revoke invites
     dashboard/events/new/     # Create an event (POST /api/events); slug generated from the title
     dashboard/events/[eventId]/ # Event dashboard, settings, check-in scanner, door helper links, create/edit/bulk/success pages; layout checks ownership (404 otherwise) and shows the public page link
     api/
@@ -57,6 +58,7 @@ src/
       health/                 # Health check
     e/[slug]/                 # Public event page (no sign-in, noindex) + generated link preview image (opengraph-image.tsx)
     door/[token]/             # A door helper's scanner (T-507): no sign-in, the link is the credential; check-in only
+    staff-invite/[token]/     # Accept a staff invite (T-704): sign up or log in with the invited email (`?next=` brings them back), then accept
     e/[slug]/i/[token]/       # A guest's ticket (T-502): the token is the credential; read-only, QR code to show at the entrance; calendar.ics/ for Add to calendar (T-510)
     error.tsx, not-found.tsx  # Error pages; a 404 reads the same for a missing event and someone else's
     login/                    # Email + password login
@@ -80,9 +82,10 @@ src/
     invitation-image.ts       # The downloadable/shareable invitation image (canvas), from the event's details
   server/                     # Server-only code (`import 'server-only'`)
     db/client.ts              # Prisma client singleton
-    repositories/             # invitation.repo.ts, event.repo.ts, metrics.repo.ts, image.repo.ts, check-in.repo.ts, door-link.repo.ts, operator-user.repo.ts (all Prisma queries)
+    repositories/             # invitation.repo.ts, event.repo.ts, metrics.repo.ts, image.repo.ts, check-in.repo.ts, door-link.repo.ts, operator-user.repo.ts, staff.repo.ts (all Prisma queries)
     operator/audit.ts         # recordOperatorAction(): the only writer of the operator audit trail
     operator/user-access.ts   # userAccess() (what an operator may do to an account) and getImpersonation()
+    operator/staff-emails.ts  # Staff change emails: the person whose role changed and the owner who changed it
     email/send-email.ts       # sendEmail(): Resend when RESEND_API_KEY is set, console log in dev
     uploads/cover-images.ts   # Cover uploads: sharp re-encode to WebP, stored in Postgres (image.repo.ts), served by /uploads/[file]
   store/
@@ -101,6 +104,7 @@ src/middleware.ts              # Account route protection (session cookie presen
 - `CheckIn` (`check_ins`): id (cuid), invitationId → Invitation, eventId → Event (both cascade delete), count, checkedInByUserId? → User or doorLinkId? → DoorLink (both set null), createdAt. One row per admission at the door (T-504)
 - `DoorLink` (`door_links`): id (cuid), eventId → Event (cascade delete), name, tokenHash (SHA-256 of the token in `/door/<token>`; the token is shown once), createdAt, revokedAt?, expiresAt. A door helper's check-in link (T-506)
 - `OperatorAction` (`operator_actions`): id (cuid), operatorId? → User (set null: the row outlives the account), role (at the time), targetType (USER|VENDOR|PLACEMENT|REVIEW|REPORT|STAFF), targetId, action (e.g. `user.ban`), note?, metadata (Json), createdAt. The operator audit trail (T-702); never deleted
+- `StaffInvite` (`staff_invites`): id (cuid), email (lowercased), role, tokenHash (SHA-256 of the token in `/staff-invite/<token>`, shown once), invitedById? → User (set null), createdAt, expiresAt (7 days), acceptedAt?, revokedAt?. An owner's invite for an email with no account (T-704); a new invite for the same email revokes the old one
 - `EventImage` (`event_images`): id (uuid), eventId → Event (cascade delete), bytes (re-encoded WebP), contentType, createdAt. Uploaded covers, served at `/uploads/<id>.webp`
 - Better Auth tables: `users`, `sessions`, `accounts`, `verifications` (create users through Better Auth, never with Prisma directly). The admin plugin adds `role` ("user", or a staff role; null on older accounts means "user"), `banned`, `banReason`, `banExpires` to `users` and `impersonatedBy` to `sessions`
 
@@ -111,6 +115,7 @@ src/middleware.ts              # Account route protection (session cookie presen
 - **Guests and door helpers** have no accounts: a guest's ticket link (`/e/<slug>/i/<token>`) and a door helper's link (`/door/<token>`) carry the credential in the URL. The shared-PIN flow was removed in T-508a
 - **Operators** (Attendly staff, Phase 7): Better Auth's `admin` plugin with three roles from `src/lib/operator-roles.ts`: owner (everything, incl. staff and billing), admin (verify, suspend, placements, ban, impersonate) and support (read, resolve reports). Operators can never impersonate each other. The first owner comes from `OPERATOR_EMAIL` in `npm run db:seed`
 - **Bans and impersonation** (T-703): a ban sets the plugin's `banned` / `banReason` / `banExpires` and deletes the account's sessions, in one transaction with its audit row (`operatorUserRepo.ban`); the plugin then refuses the account at sign-in with the reason (`bannedUserMessage` in `auth.ts`). Staff and your own account can't be banned or impersonated. Impersonation goes through the plugin (a one-hour session with `impersonatedBy`, the operator's session kept in an `admin_session` cookie); `ImpersonationBanner` shows on the dashboard and account pages with "End now" (`endImpersonation`). Start and end are audited; one that runs out by itself has no end row, and the operator logs in again
+- **Staff** (T-704): owners manage roles at `/dashboard/operator/staff` through `staffRepo` (role column written directly, in a serializable transaction with the audit row). There is always at least one owner: demoting or removing the last one is refused. An invite grants its role only to an account with the invited email that opens the link, and never lowers a role the account already has
 - Session helpers live in `src/server/auth/current-user.ts`: `getCurrentUser()` and `requireUser()` (401). Route handlers pass `request.headers`; pages and server actions call them without arguments
 - **Middleware** is optimistic for accounts: it only checks a Better Auth session cookie is present (`getSessionCookie()`), redirecting to `/login` (pages) or returning 401 (API). It only covers `/dashboard`, `/api/events` and `/api/operator`
 

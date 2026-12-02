@@ -14,9 +14,11 @@ interface LoginFormProps {
   googleEnabled: boolean;
   // Message for a failed Google sign-in (?error= from Better Auth)
   oauthError?: string | undefined;
+  // Where to go once logged in (a checked ?next=, e.g. back to a staff invite)
+  next?: string;
 }
 
-export function LoginForm({ googleEnabled, oauthError }: LoginFormProps) {
+export function LoginForm({ googleEnabled, oauthError, next = "/dashboard" }: LoginFormProps) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -40,7 +42,7 @@ export function LoginForm({ googleEnabled, oauthError }: LoginFormProps) {
       return;
     }
 
-    router.push("/dashboard");
+    router.push(next);
   };
 
   return (

@@ -5,14 +5,14 @@
 import "server-only";
 import type { Email } from "@/server/email/send-email";
 
-const escapeHtml = (value: string) =>
+export const escapeHtml = (value: string) =>
   value
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
 
-function linkEmail(
+export function linkEmail(
   to: string,
   subject: string,
   intro: string,

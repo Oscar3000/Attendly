@@ -65,12 +65,20 @@ describe("the console layout", () => {
     expect(page).toContain("Leave console");
     expect(page).toContain('aria-current="page"');
     expect(page).toContain("Overview");
-    // Users (T-703) is open to support; sections are left out until their ticket builds them
+    // Users (T-703) is open to support; Staff (T-704) is owner only; other sections are left
+    // out until their ticket builds them
     expect(page).toContain('href="/dashboard/operator/users"');
     for (const later of ["Vendors", "Verifications", "Placements", "Reports", "Staff", "Audit"]) {
       expect(page).not.toContain(`>${later}<`);
     }
     expect(page).toContain("content");
+  });
+
+  it("shows an owner the Staff section", async () => {
+    await signIn("owner");
+    expect(await html(OperatorLayout({ children: "content" }))).toContain(
+      'href="/dashboard/operator/staff"',
+    );
   });
 });
 

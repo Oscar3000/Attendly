@@ -57,6 +57,8 @@ model User {
   checkIns        CheckIn[]
   // Audit rows this account wrote as an operator (T-702); they outlive the account
   operatorActions OperatorAction[]
+  // Staff invites this account sent as an owner (T-704)
+  staffInvites    StaffInvite[]
 
   @@unique([email])
   @@map("users")
@@ -253,4 +255,25 @@ model OperatorAction {
   @@index([targetType, targetId])
   @@index([operatorId, createdAt])
   @@map("operator_actions")
+}
+
+// An owner's invitation to join the staff (T-704), for an email with no account yet. The link
+// /staff-invite/<token> grants the role to the account with that email that opens it
+model StaffInvite {
+  id          String    @id @default(cuid())
+  // Lowercased
+  email       String
+  // An operator role from src/lib/operator-roles.ts
+  role        String
+  // SHA-256 (hex) of the token in the link, like door links. The token is shown once
+  tokenHash   String    @unique
+  invitedById String?
+  invitedBy   User?     @relation(fields: [invitedById], references: [id], onDelete: SetNull)
+  createdAt   DateTime  @default(now())
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  revokedAt   DateTime?
+
+  @@index([email])
+  @@map("staff_invites")
 }

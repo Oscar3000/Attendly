@@ -179,3 +179,11 @@ export function convertToInviteDetails(invitation: Invitation): InviteDetails {
     updatedAt: invitation.updatedAt,
   };
 }
+
+/**
+ * Where to go after logging in or signing up: `?next=` when it's a path on this site, else the
+ * dashboard. Refuses "//host" and "/\host", which browsers treat as another site
+ */
+export function safeNextPath(next: string | null | undefined): string {
+  return next && /^\/(?![/\\])/.test(next) ? next : "/dashboard";
+}
