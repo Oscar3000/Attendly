@@ -1,0 +1,17 @@
+/**
+ * The operator console's sections, in navigation order (T-702). A section is added here by the
+ * ticket that builds it, never stubbed: Users (T-703), Vendors and Verifications (T-806, T-813),
+ * Placements (T-814), Reports (T-707), Staff (T-704), Audit (T-705)
+ */
+import type { OperatorPermission } from "@/lib/operator-roles";
+
+export interface ConsoleSection {
+  href: string;
+  label: string;
+  // Left out of the nav for roles without it; the section's pages check it themselves too
+  permission?: OperatorPermission;
+}
+
+export const CONSOLE_SECTIONS: ConsoleSection[] = [
+  { href: "/dashboard/operator", label: "Overview" },
+];

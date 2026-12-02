@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/server/auth/current-user";
 import { canSendEmail } from "@/server/email/send-email";
 import { AppHeader } from "@/components/admin/app-header";
-import { HideOnScanner } from "@/components/admin/hide-on-scanner";
+import { HideDashboardChrome } from "@/components/admin/hide-dashboard-chrome";
 import { VerifyEmailBanner } from "@/components/admin/verify-email-banner";
 
 /**
@@ -14,11 +14,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   return (
     <>
-      <HideOnScanner>
+      <HideDashboardChrome>
         {/* Hidden when email isn't configured: the resend button could never succeed */}
         {!user.emailVerified && canSendEmail() && <VerifyEmailBanner email={user.email} />}
         <AppHeader />
-      </HideOnScanner>
+      </HideDashboardChrome>
       {children}
     </>
   );

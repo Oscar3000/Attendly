@@ -38,23 +38,25 @@ enum RsvpStatus {
 }
 
 model User {
-  id            String    @id
-  name          String
-  email         String
-  emailVerified Boolean   @default(false)
-  image         String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  id              String           @id
+  name            String
+  email           String
+  emailVerified   Boolean          @default(false)
+  image           String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
   // Better Auth admin plugin (T-701): "user" for every account, or a staff role (owner,
   // admin, support) from src/lib/operator-roles.ts. Null on accounts made before T-701 = "user"
-  role          String?
-  banned        Boolean?  @default(false)
-  banReason     String?
-  banExpires    DateTime?
-  sessions      Session[]
-  accounts      Account[]
-  events        Event[]
-  checkIns      CheckIn[]
+  role            String?
+  banned          Boolean?         @default(false)
+  banReason       String?
+  banExpires      DateTime?
+  sessions        Session[]
+  accounts        Account[]
+  events          Event[]
+  checkIns        CheckIn[]
+  // Audit rows this account wrote as an operator (T-702); they outlive the account
+  operatorActions OperatorAction[]
 
   @@unique([email])
   @@map("users")
@@ -219,4 +221,36 @@ enum EventType {
   OTHER
 
   @@map("event_type")
+}
+
+// What an operator action was done to (T-702)
+enum OperatorTargetType {
+  USER
+  VENDOR
+  PLACEMENT
+  REVIEW
+  REPORT
+  STAFF
+}
+
+// The audit trail: one row per operator write, written only by recordOperatorAction()
+// (src/server/operator/audit.ts) in the same transaction as the change. Never deleted
+model OperatorAction {
+  id         String             @id @default(cuid())
+  // Null once the operator's account is deleted; the row stays
+  operatorId String?
+  operator   User?              @relation(fields: [operatorId], references: [id], onDelete: SetNull)
+  // The operator's role when they acted
+  role       String
+  targetType OperatorTargetType
+  targetId   String
+  // A short verb, e.g. "vendor.verify", "user.ban"
+  action     String
+  note       String?
+  metadata   Json               @default("{}")
+  createdAt  DateTime           @default(now())
+
+  @@index([targetType, targetId])
+  @@index([operatorId, createdAt])
+  @@map("operator_actions")
 }

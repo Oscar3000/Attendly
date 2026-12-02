@@ -45,6 +45,7 @@ npm run docker:logs      # View container logs
 src/
   app/
     dashboard/                # The user's events (sign-in and email links land here); /admin/* redirects here
+    dashboard/operator/       # Operator console (Phase 7): staff only, 404 for anyone else; own header and section nav (CONSOLE_SECTIONS in src/components/operator/)
     dashboard/events/new/     # Create an event (POST /api/events); slug generated from the title
     dashboard/events/[eventId]/ # Event dashboard, settings, check-in scanner, door helper links, create/edit/bulk/success pages; layout checks ownership (404 otherwise) and shows the public page link
     api/
@@ -66,6 +67,7 @@ src/
     ui/                       # Shared pieces: Button, TextField, StatusChip, TicketCard, SegmentedControl, SidePanel, Toast, ErrorScreen
     admin/                    # Dashboard: app and event headers, events list, guest table, guest and add-guests panels, replies and check-in cards
     auth/                     # AuthCard, PasswordField, Google button
+    operator/                 # Operator console: section list (one entry per landed section) and its nav
     check-in/                 # Door check-in: QrCamera, CheckInFlow (scan, how many) and the full-screen CheckInResult; wording in src/lib/check-in.ts
     events/                   # The event form's values and validation
     home/                     # The public event page: hero, countdown, details cards, colour swatches
@@ -78,6 +80,7 @@ src/
   server/                     # Server-only code (`import 'server-only'`)
     db/client.ts              # Prisma client singleton
     repositories/             # invitation.repo.ts, event.repo.ts, metrics.repo.ts, image.repo.ts, check-in.repo.ts, door-link.repo.ts (all Prisma queries)
+    operator/audit.ts         # recordOperatorAction(): the only writer of the operator audit trail
     email/send-email.ts       # sendEmail(): Resend when RESEND_API_KEY is set, console log in dev
     uploads/cover-images.ts   # Cover uploads: sharp re-encode to WebP, stored in Postgres (image.repo.ts), served by /uploads/[file]
   store/
@@ -95,6 +98,7 @@ src/middleware.ts              # Account route protection (session cookie presen
 - `Event` (`events`): id (cuid), ownerId → User (cascade delete), slug (unique), type (WEDDING|BIRTHDAY|CORPORATE|OTHER), title, date (UTC) + timezone (IANA), venueName?, venueAddress?, rsvpDeadline?, page content (hostNames?, headline?, tagline?, dressCode?, coverImageUrl?, notes?, and JSON `familyLines` / `colorPalette`, typed in `src/lib/event-content.ts` and `[]` when unset), createdAt, updatedAt
 - `CheckIn` (`check_ins`): id (cuid), invitationId → Invitation, eventId → Event (both cascade delete), count, checkedInByUserId? → User or doorLinkId? → DoorLink (both set null), createdAt. One row per admission at the door (T-504)
 - `DoorLink` (`door_links`): id (cuid), eventId → Event (cascade delete), name, tokenHash (SHA-256 of the token in `/door/<token>`; the token is shown once), createdAt, revokedAt?, expiresAt. A door helper's check-in link (T-506)
+- `OperatorAction` (`operator_actions`): id (cuid), operatorId? → User (set null: the row outlives the account), role (at the time), targetType (USER|VENDOR|PLACEMENT|REVIEW|REPORT|STAFF), targetId, action (e.g. `user.ban`), note?, metadata (Json), createdAt. The operator audit trail (T-702); never deleted
 - `EventImage` (`event_images`): id (uuid), eventId → Event (cascade delete), bytes (re-encoded WebP), contentType, createdAt. Uploaded covers, served at `/uploads/<id>.webp`
 - Better Auth tables: `users`, `sessions`, `accounts`, `verifications` (create users through Better Auth, never with Prisma directly). The admin plugin adds `role` ("user", or a staff role; null on older accounts means "user"), `banned`, `banReason`, `banExpires` to `users` and `impersonatedBy` to `sessions`
 
@@ -125,7 +129,7 @@ All required variables are validated at startup (`src/instrumentation.ts` -> `sr
 
 - Event-scoped code calls `requireEventOwner(eventId, headers?)` (`src/server/events/require-event-owner.ts`): 401 when signed out, the same 404 for a missing event and someone else's event, and returns `{ user, event }`. Ownership is the only permission; every account has the same powers
 
-- Operator pages, server actions and routes call `requireOperator(permission?, headers?)` (`src/server/auth/require-operator.ts`), e.g. `requireOperator({ vendor: ["verify"] }, request.headers)`: with headers 401 signed out, 404 for a non-operator, 403 without the permission; without headers (pages, actions) `/login` or a 404 page. `getOperator()` returns `{ user, role }` or null for pages that only change what they show. Permission checks never live in components. Console pages go under `/dashboard/operator/*`, their API under `/api/operator/*`
+- Operator pages, server actions and routes call `requireOperator(permission?, headers?)` (`src/server/auth/require-operator.ts`), e.g. `requireOperator({ vendor: ["verify"] }, request.headers)`: with headers 401 signed out, 404 for a non-operator, 403 without the permission; without headers (pages, actions) `/login` or a 404 page. `getOperator()` returns `{ user, role }` or null for pages that only change what they show. Permission checks never live in components. Console pages go under `/dashboard/operator/*` (each page calls the guard itself, not only the layout; add the section to `CONSOLE_SECTIONS` with its permission), their API under `/api/operator/*`. Every operator write calls `recordOperatorAction(tx, operator, ...)` inside the transaction that makes the change
 
 - App screens use the design tokens (`bg-ink`, `text-slate`, `font-display`) and the components in `src/components/ui/`; add a `Button` variant rather than overriding its colours with `className`. Ember and lime take ink text, never white. Motion is CSS only and stops under `prefers-reduced-motion` (a global rule in `globals.css`). Controls are at least 44px tall
 - Server Components by default; `'use client'` for interactive UI
