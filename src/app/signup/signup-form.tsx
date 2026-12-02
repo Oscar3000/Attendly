@@ -9,7 +9,14 @@ import { TextField } from "@/components/ui/text-field";
 import { PasswordField } from "@/components/auth/password-field";
 import { GoogleButton } from "@/components/auth/google-button";
 
-export function SignupForm({ googleEnabled }: { googleEnabled: boolean }) {
+// next: where to go once signed up (a checked ?next=, e.g. back to a staff invite)
+export function SignupForm({
+  googleEnabled,
+  next = "/dashboard",
+}: {
+  googleEnabled: boolean;
+  next?: string;
+}) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -40,7 +47,7 @@ export function SignupForm({ googleEnabled }: { googleEnabled: boolean }) {
       return;
     }
 
-    router.push("/dashboard");
+    router.push(next);
   };
 
   return (

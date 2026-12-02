@@ -52,6 +52,11 @@ const nextConfig: NextConfig = {
       { source: "/e/:slug/i/:token", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
       // Likewise a door helper's check-in link (T-507)
       { source: "/door/:token", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+      // And a staff invite (T-704)
+      {
+        source: "/staff-invite/:token",
+        headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+      },
     ];
   },
 };
