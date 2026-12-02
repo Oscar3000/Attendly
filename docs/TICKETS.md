@@ -911,6 +911,7 @@ The Overview page gets numbers for the last 30 days against the 30 before: sign-
 
 - **Depends on:** T-702, Phase 8
 - **Files:** ~6
+- **Progress:** sign-ups, events, invitations, replies (from `Invitation.respondedAt`, added for this) and check-ins are on the Overview. Vendor profiles, inquiries, placements and placement revenue are added with Phase 8, which completes this ticket
 
 ### T-707 · Reports queue · S
 
