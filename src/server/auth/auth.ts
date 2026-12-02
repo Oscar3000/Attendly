@@ -64,11 +64,23 @@ function createAuth() {
         roles,
         adminRoles: [...OPERATOR_ROLES],
         impersonationSessionDuration: 60 * 60,
+        // What a banned account sees when they try to log in (T-703): the operator's reason
+        bannedUserMessage: (user) => bannedMessage(user.banReason, user.banExpires),
       }),
       // Lets server actions set auth cookies; keep it last in the plugin list
       nextCookies(),
     ],
   });
+}
+
+export function bannedMessage(
+  reason: string | null | undefined,
+  expires: Date | null | undefined,
+): string {
+  const until = expires
+    ? ` until ${new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(expires)}`
+    : "";
+  return `This account is suspended${until}.${reason ? ` Reason: ${reason}` : ""}`;
 }
 
 // Read per request so the login and sign-up pages can hide the Google button

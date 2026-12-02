@@ -4,6 +4,7 @@ import { getAuth } from "@/server/auth/auth";
 import { getCurrentUser } from "@/server/auth/current-user";
 import { canSendEmail } from "@/server/email/send-email";
 import { AppHeader } from "@/components/admin/app-header";
+import { ImpersonationBanner } from "@/components/admin/impersonation-banner";
 import { AccountSettings, type EmailChange } from "./account-settings";
 
 // Account settings for any signed-in user
@@ -19,6 +20,7 @@ export default async function AccountPage() {
 
   return (
     <>
+      <ImpersonationBanner />
       <AppHeader />
       <AccountSettings
         name={user.name}

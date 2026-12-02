@@ -883,7 +883,7 @@ It is built in two halves. **The foundation (T-701 to T-703) comes before vendor
 - **Depends on:** T-701
 - **Files:** ~10
 
-### T-703 · Users: search, ban and impersonate · M
+### ✅ T-703 · Users: search, ban and impersonate · M
 
 - `/dashboard/operator/users`: search by email or name (the plugin's list-users endpoint, paginated), each row showing sign-up date, verified email, number of events, whether they have a vendor profile and their role.
 - A user page with ban / unban (reason and optional expiry, through the plugin, audited), which signs the user out everywhere, and "Impersonate" for admin and owner: a one-hour session with a banner across the app and an "End" control, audited at start and end. Banned users see a plain message on sign-in, not the login error.

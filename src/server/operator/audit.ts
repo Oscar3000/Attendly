@@ -12,7 +12,13 @@
  */
 import "server-only";
 import type { OperatorAction, OperatorTargetType, Prisma } from "@prisma/client";
-import type { Operator } from "@/server/auth/require-operator";
+// Who acted: what requireOperator() returns satisfies it. Ending an impersonation (T-703) is
+// recorded from the session's impersonatedBy, when the operator isn't the signed-in user, and
+// their role column as it is then (it could have been removed meanwhile)
+export interface AuditActor {
+  user: { id: string };
+  role: string;
+}
 
 export interface OperatorActionInput {
   targetType: OperatorTargetType;
@@ -26,7 +32,7 @@ export interface OperatorActionInput {
 
 export async function recordOperatorAction(
   db: Prisma.TransactionClient,
-  operator: Operator,
+  operator: AuditActor,
   { targetType, targetId, action, note, metadata }: OperatorActionInput,
 ): Promise<OperatorAction> {
   return db.operatorAction.create({
