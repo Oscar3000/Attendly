@@ -898,7 +898,7 @@ It is built in two halves. **The foundation (T-701 to T-703) comes before vendor
 - **Depends on:** T-702
 - **Files:** ~9
 
-### T-705 · Audit log viewer · S
+### ✅ T-705 · Audit log viewer · S
 
 `/dashboard/operator/audit`: the `OperatorAction` table newest first, filtered by operator, target type, action and date range, with a link from each row to its target (user, vendor, placement). Paginated. Read-only for every role; nothing deletes audit rows, including account deletion (the operator id goes null, the row stays).
 

@@ -16,4 +16,5 @@ export const CONSOLE_SECTIONS: ConsoleSection[] = [
   { href: "/dashboard/operator", label: "Overview" },
   { href: "/dashboard/operator/users", label: "Users", permission: { user: ["list"] } },
   { href: "/dashboard/operator/staff", label: "Staff", permission: { staff: ["manage"] } },
+  { href: "/dashboard/operator/audit", label: "Audit", permission: { audit: ["read"] } },
 ];

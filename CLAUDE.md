@@ -47,6 +47,7 @@ src/
     dashboard/                # The user's events (sign-in and email links land here); /admin/* redirects here
     dashboard/operator/       # Operator console (Phase 7): staff only, 404 for anyone else; own header and section nav (CONSOLE_SECTIONS in src/components/operator/)
     dashboard/operator/users/ # Search accounts, one account's page: ban / lift (admin, owner), impersonate (admin, owner); server actions in actions.ts
+    dashboard/operator/audit/ # Audit trail viewer (T-705), every role, read-only: filter by operator, target type, action, UTC date range; rows link to their target
     dashboard/operator/staff/ # Staff (owner only): list operators, add by email (an account at once, anyone else by invite), change or remove a role, revoke invites
     dashboard/events/new/     # Create an event (POST /api/events); slug generated from the title
     dashboard/events/[eventId]/ # Event dashboard, settings, check-in scanner, door helper links, create/edit/bulk/success pages; layout checks ownership (404 otherwise) and shows the public page link
@@ -82,7 +83,7 @@ src/
     invitation-image.ts       # The downloadable/shareable invitation image (canvas), from the event's details
   server/                     # Server-only code (`import 'server-only'`)
     db/client.ts              # Prisma client singleton
-    repositories/             # invitation.repo.ts, event.repo.ts, metrics.repo.ts, image.repo.ts, check-in.repo.ts, door-link.repo.ts, operator-user.repo.ts, staff.repo.ts (all Prisma queries)
+    repositories/             # invitation.repo.ts, event.repo.ts, metrics.repo.ts, image.repo.ts, check-in.repo.ts, door-link.repo.ts, operator-user.repo.ts, operator-audit.repo.ts, staff.repo.ts (all Prisma queries)
     operator/audit.ts         # recordOperatorAction(): the only writer of the operator audit trail
     operator/user-access.ts   # userAccess() (what an operator may do to an account) and getImpersonation()
     operator/staff-emails.ts  # Staff change emails: the person whose role changed and the owner who changed it
