@@ -71,6 +71,12 @@ export interface OwnVendorProfile extends Omit<
   contactEmail: string | null;
 }
 
+// A gallery photo (T-805), cover first
+export interface GalleryPhoto {
+  id: string;
+  url: string;
+}
+
 export const vendorApi = invitationApi.injectEndpoints({
   endpoints: (builder) => ({
     createVendor: builder.mutation<{ vendor: { id: string; slug: string } }, CreateVendorForm>({
@@ -82,6 +88,20 @@ export const vendorApi = invitationApi.injectEndpoints({
       VendorProfileForm & { acknowledgeReview?: boolean }
     >({
       query: (body) => ({ url: "vendor/profile", method: "PUT", body }),
+    }),
+    // The gallery (T-805): each call answers with the whole gallery in order
+    uploadVendorImage: builder.mutation<{ images: GalleryPhoto[] }, File>({
+      query: (file) => {
+        const body = new FormData();
+        body.set("file", file);
+        return { url: "vendor/images", method: "POST", body };
+      },
+    }),
+    reorderVendorImages: builder.mutation<{ images: GalleryPhoto[] }, string[]>({
+      query: (ids) => ({ url: "vendor/images", method: "PATCH", body: { ids } }),
+    }),
+    deleteVendorImage: builder.mutation<{ images: GalleryPhoto[] }, string>({
+      query: (id) => ({ url: `vendor/images/${encodeURIComponent(id)}`, method: "DELETE" }),
     }),
     setVendorPublished: builder.mutation<{ vendor: OwnVendorProfile }, boolean>({
       query: (published) => ({
@@ -96,4 +116,7 @@ export const {
   useCreateVendorMutation,
   useUpdateVendorProfileMutation,
   useSetVendorPublishedMutation,
+  useUploadVendorImageMutation,
+  useReorderVendorImagesMutation,
+  useDeleteVendorImageMutation,
 } = vendorApi;

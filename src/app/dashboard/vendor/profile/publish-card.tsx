@@ -97,7 +97,6 @@ export function PublishCard({ profile, imageCount, unsavedChanges, onChange }: P
                   </span>
                   <span className={cn(!done && "text-slate")}>
                     {PUBLISH_REQUIREMENTS[gap]}
-                    {gap === "image" && !done && " (photo uploads are coming soon)"}
                     <span className="sr-only">{done ? " (done)" : " (to do)"}</span>
                   </span>
                 </li>

@@ -7,19 +7,12 @@
 import { NextResponse } from "next/server";
 import { BadRequestError, handleRoute, NotFoundError } from "@/server/http/errors";
 import { requireEventOwner } from "@/server/events/require-event-owner";
-import {
-  InvalidImageError,
-  MAX_UPLOAD_BYTES,
-  removeCoverImage,
-  saveCoverImage,
-} from "@/server/uploads/cover-images";
+import { removeCoverImage, saveCoverImage } from "@/server/uploads/cover-images";
+import { InvalidImageError, uploadedFile } from "@/server/uploads/images";
 
 interface RouteParams {
   params: Promise<{ eventId: string }>;
 }
-
-// Room for the multipart boundaries and headers around the file itself
-const MAX_REQUEST_BYTES = MAX_UPLOAD_BYTES + 64 * 1024;
 
 const fieldError = (message: string) =>
   new BadRequestError(message, { formErrors: [], fieldErrors: { file: [message] } });
@@ -27,21 +20,9 @@ const fieldError = (message: string) =>
 export const POST = handleRoute(async (request, { params }: RouteParams) => {
   const { event } = await requireEventOwner((await params).eventId, request.headers);
 
-  // Refuse an oversized body before reading it
-  if (Number(request.headers.get("content-length")) > MAX_REQUEST_BYTES) {
-    throw fieldError("Images must be 5 MB or smaller");
-  }
-  let file: FormDataEntryValue | null;
-  try {
-    file = (await request.formData()).get("file");
-  } catch {
-    throw new BadRequestError("Send the image as multipart/form-data");
-  }
-  if (!(file instanceof Blob)) throw fieldError("Choose an image to upload");
-
   let coverImageUrl: string | undefined;
   try {
-    coverImageUrl = await saveCoverImage(event.id, file);
+    coverImageUrl = await saveCoverImage(event.id, await uploadedFile(request));
   } catch (error) {
     if (error instanceof InvalidImageError) throw fieldError(error.message);
     throw error;

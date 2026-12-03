@@ -13,6 +13,10 @@ export const DESCRIPTION_MAX = 2000;
 export const DESCRIPTION_PUBLISH_MIN = 80;
 export const SPECIALTY_MAX = 60;
 export const SERVICE_AREA_MAX = 120;
+// The gallery (T-805): photos per profile, and their total size once re-encoded, so the bytes
+// stored in Postgres stay bounded (a 2000px WebP is usually well under 1 MB)
+export const MAX_VENDOR_IMAGES = 12;
+export const MAX_GALLERY_BYTES = 24 * 1024 * 1024;
 export const SLUG_MIN = 3;
 export const SLUG_MAX = 60;
 

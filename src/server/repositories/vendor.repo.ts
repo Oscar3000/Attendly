@@ -247,6 +247,29 @@ export const vendorRepo = {
     }
   },
 
+  /**
+   * Publish the profile once `check` passes: it gets the profile and its image count, read
+   * under a lock on the row (the one vendorImageRepo's writes take), and throws to refuse.
+   * Undefined if the profile is gone
+   */
+  async publish(
+    id: string,
+    now: Date,
+    check: (profile: VendorProfile, imageCount: number) => void,
+  ): Promise<VendorProfile | undefined> {
+    return prisma.$transaction(async (tx) => {
+      const [locked] = await tx.$queryRaw<{ id: string }[]>`
+        SELECT "id" FROM "vendor_profiles" WHERE "id" = ${id} FOR UPDATE`;
+      if (!locked) return undefined;
+      const profile = await tx.vendorProfile.findUniqueOrThrow({ where: { id } });
+      check(profile, await tx.vendorImage.count({ where: { vendorId: id } }));
+      return tx.vendorProfile.update({
+        where: { id },
+        data: { status: "PUBLISHED", publishedAt: now },
+      });
+    });
+  },
+
   // Gallery images (T-805): publishing needs at least one
   async countImages(vendorId: string): Promise<number> {
     return prisma.vendorImage.count({ where: { vendorId } });

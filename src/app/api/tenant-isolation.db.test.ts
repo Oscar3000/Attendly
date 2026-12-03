@@ -64,6 +64,9 @@ const ROUTE_POLICY: Record<
   // The caller's own profile only (T-804): an account without one gets a 404
   "/api/vendor/profile": { PUT: "victim" },
   "/api/vendor/profile/publish": { POST: "victim", DELETE: "victim" },
+  // The caller's own gallery only (T-805); images.db.test.ts attacks another vendor's photos
+  "/api/vendor/images": { POST: "victim", PATCH: "victim" },
+  "/api/vendor/images/[id]": { DELETE: "victim" },
   "/api/auth/[...all]": "not tenant data",
   "/api/health": "not tenant data",
 };
@@ -143,6 +146,7 @@ const BODIES: Partial<Record<string, unknown | ((victim: { token: string }) => u
     eventTypes: ["OTHER"],
     acknowledgeReview: true,
   },
+  "PATCH /api/vendor/images": { ids: [] },
   "POST /api/door/[token]/check-in": ({ token }: { token: string }) => ({ code: token }),
   "POST /api/events/[eventId]/check-in": ({ token }: { token: string }) => ({ code: token }),
 };
