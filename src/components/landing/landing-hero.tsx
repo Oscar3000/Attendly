@@ -65,6 +65,9 @@ export function LandingHero({ signedIn, vendor }: { signedIn: boolean; vendor: b
           <a href="#how-it-works" className="hidden min-h-11 items-center px-3.5 sm:inline-flex">
             How it works
           </a>
+          <Link href="/vendors" className="hidden min-h-11 items-center px-3.5 sm:inline-flex">
+            Vendors
+          </Link>
           {signedIn ? (
             <>
               {vendor && (

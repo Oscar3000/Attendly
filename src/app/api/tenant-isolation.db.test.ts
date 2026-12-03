@@ -75,6 +75,8 @@ const ROUTE_POLICY: Record<
   "/api/operator/vendors/[id]/documents/[docId]": "operator",
   "/api/auth/[...all]": "not tenant data",
   "/api/health": "not tenant data",
+  // The public vendor directory (T-807): published profiles' cards only, for anyone
+  "/api/vendors": "not tenant data",
 };
 
 // Every route module, keyed by its URL path ("./events/[eventId]/route.ts" -> "/api/events/[eventId]")

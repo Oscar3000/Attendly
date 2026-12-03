@@ -60,10 +60,12 @@ src/
     api/
       auth/login|logout/      # Admin auth endpoints
       events/                 # POST: create an event (any signed-in user becomes its owner)
+      vendors/                # Public directory JSON (GET, same query as /vendors), no sign-in
       vendor/                 # The caller's vendor profile (requireVendorProfile): POST creates it (409 if they have one); profile/ PUT edits it, profile/publish/ POST publishes, DELETE unpublishes; images/ POST uploads, PATCH reorders, images/[id] DELETE; documents/ POST, documents/[id] GET / DELETE; verification/ POST submits for review
       events/[eventId]/       # Event-scoped, owner only (requireEventOwner): PUT settings, invitations (+ [id], bulk), metrics, status, check-in, check-ins (+ [checkInId] undo), door-links (+ [linkId])
       door/[token]/check-in/  # A door helper's check-in (link token, no sign-in); same scan() as the host's
       health/                 # Health check
+    vendors/                  # Public vendor directory (T-807): filters in the URL (src/lib/vendor-directory.ts), indexable; sitemap.ts and robots.ts sit beside it in app/
     e/[slug]/                 # Public event page (no sign-in, noindex) + generated link preview image (opengraph-image.tsx)
     door/[token]/             # A door helper's scanner (T-507): no sign-in, the link is the credential; check-in only
     staff-invite/[token]/     # Accept a staff invite (T-704): sign up or log in with the invited email (`?next=` brings them back), then accept
@@ -85,6 +87,7 @@ src/
     events/                   # The event form's values and validation
     home/                     # The public event page: hero, countdown, details cards, colour swatches
     legal/                    # LegalPage: the privacy policy and terms' shell (contents list, linkable sections, draft notice)
+    vendors/                  # Public vendor pages: SiteHeader, VendorCardView
     landing/                  # The product landing page at / (sign-up CTA, or "Your events" when signed in)
   lib/
     types.ts                  # TypeScript interfaces
@@ -92,6 +95,7 @@ src/
     vendor-categories.ts      # Vendor categories (label, URL value) and price bands (T-801)
     vendor-countries.ts       # Countries open to vendors: currency, regions (ISO 3166-2), required documents; registration number and phone normalising
     vendor-documents.ts       # Verification documents (T-806): limits, what a submission needs, when documents can change
+    vendor-directory.ts       # The directory's URL: parseDirectoryQuery(), directoryHref()
     vendor-profile.ts         # Vendor profile rules (T-804): limits, slugError(), publishGaps(), which changes need a new review, isProfileComplete()
     reserved-slugs.ts         # Words no event or vendor slug can be (new, api, vendors, ...)
     utils.ts                  # Formatting, QR generation, status helpers

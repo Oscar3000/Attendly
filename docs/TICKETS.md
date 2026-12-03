@@ -1021,7 +1021,9 @@ Up to 12 images per profile through the existing `sharp` → WebP path in `src/s
 - **Depends on:** T-702, T-804
 - **Files:** ~14, split into vendor side and operator side if it grows
 
-### T-807 · Public vendor directory `/vendors` · M
+### ✅ T-807 · Public vendor directory `/vendors` · M
+
+- **As built:** `src/app/vendors/page.tsx`, server-rendered, with a plain GET search form (search, category, state, event type) and category chips, so every filter is a URL and works without JavaScript. `src/lib/vendor-directory.ts` parses and builds those URLs (`?category=catering&eventType=wedding&region=NG-LA&q=&page=`; a region implies its country, and values that aren't ours are dropped rather than refused). Cards (`src/components/vendors/vendor-card.tsx`, for T-809 too) show the cover or initials, the verified mark (a tooltip explains it), category, specialty, state, a description excerpt (`excerptOf()`, new on `VendorCard`) and the price band; the whole card links to `/vendors/[slug]`, which T-808 builds. A lime "List your business" card closes the last page. Text-search results are `noindex, follow` (the filtered views are canonical and indexable). `GET /api/vendors` returns the same page with `coverImageUrl`, cached for a minute. `src/app/sitemap.ts` (built per request: `vendorRepo.listPublicSlugs()`) and `src/app/robots.ts` are new. `SiteHeader` (`src/components/vendors/site-header.tsx`) is the header of public pages outside the landing page, which gains a Vendors link. No ratings until T-817.
 
 Server-rendered, indexable list of PUBLISHED profiles with filters in the URL (`?category=&eventType=&country=&region=&q=`) and pagination (10 per page, the project default). Each card: cover, business name, category, region, price band, a "Verified" mark (every published vendor is verified, so the mark explains itself on hover rather than distinguishing vendors), and later the rating from T-817. Vendors with an active placement in the filtered category sort first with a small "Sponsored" label, so the ordering is honest; without a category filter the order is newest first.
 
