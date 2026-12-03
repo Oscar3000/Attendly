@@ -4,6 +4,7 @@
  */
 import "server-only";
 import { Prisma } from "@prisma/client";
+import { isReservedSlug } from "@/lib/reserved-slugs";
 import { slugify } from "@/lib/slug";
 import { eventRepo, type Event, type EventInput } from "@/server/repositories/event.repo";
 
@@ -22,7 +23,8 @@ export async function createEvent(
   input: Omit<EventInput, "slug">,
 ): Promise<Event> {
   const base = slugify(input.title);
-  for (let attempt = 1; attempt <= NUMBERED_ATTEMPTS; attempt++) {
+  // A reserved word ("New") starts at -2, like a taken slug
+  for (let attempt = isReservedSlug(base) ? 2 : 1; attempt <= NUMBERED_ATTEMPTS; attempt++) {
     const slug = attempt === 1 ? base : `${base}-${attempt}`;
     try {
       return await eventRepo.create(ownerId, { ...input, slug });

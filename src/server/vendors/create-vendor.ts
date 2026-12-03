@@ -5,6 +5,7 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { LEGAL } from "@/lib/legal";
+import { isReservedSlug } from "@/lib/reserved-slugs";
 import { slugify } from "@/lib/slug";
 import { ConflictError } from "@/server/http/errors";
 import { vendorRepo, type VendorProfile } from "@/server/repositories/vendor.repo";
@@ -53,7 +54,8 @@ export async function createVendor(
   };
 
   const base = slugify(input.businessName, "vendor");
-  for (let n = 1; n <= NUMBERED_ATTEMPTS; n++) {
+  // A reserved word ("Vendors") starts at -2, like a taken slug
+  for (let n = isReservedSlug(base) ? 2 : 1; n <= NUMBERED_ATTEMPTS; n++) {
     const profile = await attempt(n === 1 ? base : `${base}-${n}`);
     if (profile) return profile;
   }

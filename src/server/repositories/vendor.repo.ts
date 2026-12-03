@@ -50,6 +50,7 @@ export interface VendorProfileInput {
 // Any subset of the fields plus the review state, which T-804, T-806 and T-813 move along.
 // Undefined (or missing) leaves a field unchanged; null clears an optional one
 export type VendorProfileUpdate = { [K in keyof VendorProfileInput]?: VendorProfileInput[K] } & {
+  slugChangedAt?: Date | undefined;
   status?: VendorStatus | undefined;
   verifiedAt?: Date | null | undefined;
   verifiedByUserId?: string | null | undefined;
@@ -225,17 +226,30 @@ export const vendorRepo = {
     return listed > 0 ? profile : undefined;
   },
 
-  async update(id: string, updates: VendorProfileUpdate): Promise<VendorProfile | undefined> {
+  /**
+   * Undefined when the profile is gone, or with `onlyIf` when its status has moved on since the
+   * caller read it (an operator suspended it meanwhile), so a status change never overwrites one
+   */
+  async update(
+    id: string,
+    updates: VendorProfileUpdate,
+    onlyIf?: { status: VendorStatus },
+  ): Promise<VendorProfile | undefined> {
     const data = withoutUndefined(updates);
     try {
       return await prisma.vendorProfile.update({
-        where: { id },
+        where: { id, ...(onlyIf ? { status: onlyIf.status } : {}) },
         data: updates.country ? { ...data, currency: currencyFor(updates.country) } : data,
       });
     } catch (error) {
       if (isNotFound(error)) return undefined;
       throw error;
     }
+  },
+
+  // Gallery images (T-805): publishing needs at least one
+  async countImages(vendorId: string): Promise<number> {
+    return prisma.vendorImage.count({ where: { vendorId } });
   },
 
   /**

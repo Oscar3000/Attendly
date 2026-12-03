@@ -356,6 +356,8 @@ model VendorProfile {
   user                User               @relation("VendorOwner", fields: [userId], references: [id], onDelete: Cascade)
   // Public URL segment, /vendors/[slug]; its own namespace, separate from events
   slug                String             @unique
+  // When the vendor changed the slug in the profile editor (T-804); they can do it once
+  slugChangedAt       DateTime?
   businessName        String
   businessKind        VendorBusinessKind
   // REGISTERED only: normalised, e.g. RC1234567 (normalizeRegistrationNumber())

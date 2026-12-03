@@ -1,7 +1,8 @@
 /**
  * Vendor endpoints (Phase 8), injected into invitationApi so they share its cache and base URL
- * Used by /dashboard/vendor/new (T-803)
+ * Used by /dashboard/vendor/new (T-803) and /dashboard/vendor/profile (T-804)
  */
+import type { VendorStatus } from "@prisma/client";
 import type { VendorCategory } from "@/lib/vendor-categories";
 import type { VendorBusinessKind } from "@/lib/vendor-countries";
 import type { CreateEventForm } from "./eventInvitationApi";
@@ -18,12 +19,81 @@ export interface CreateVendorForm {
   acceptTerms: boolean;
 }
 
+// Every field of the profile editor, as the form holds them (blank = not given)
+export interface VendorProfileForm {
+  businessName: string;
+  businessKind: VendorBusinessKind;
+  registrationNumber: string;
+  slug: string;
+  category: VendorCategory;
+  secondaryCategories: VendorCategory[];
+  specialty: string;
+  description: string;
+  country: string;
+  region: string;
+  serviceArea: string;
+  priceBand: 1 | 2 | 3 | 4 | null;
+  eventTypes: CreateEventForm["type"][];
+  phone: string;
+  whatsapp: string;
+  website: string;
+  instagram: string;
+  contactEmail: string;
+  showPhonePublicly: boolean;
+}
+
+// What the server returns about the caller's own profile (ownVendorProfile())
+export interface OwnVendorProfile extends Omit<
+  VendorProfileForm,
+  | "registrationNumber"
+  | "specialty"
+  | "serviceArea"
+  | "phone"
+  | "whatsapp"
+  | "website"
+  | "instagram"
+  | "contactEmail"
+  | "priceBand"
+> {
+  id: string;
+  priceBand: number | null;
+  status: VendorStatus;
+  slugChangedAt: string | null;
+  publishedAt: string | null;
+  currency: string;
+  registrationNumber: string | null;
+  specialty: string | null;
+  serviceArea: string | null;
+  phone: string | null;
+  whatsapp: string | null;
+  website: string | null;
+  instagram: string | null;
+  contactEmail: string | null;
+}
+
 export const vendorApi = invitationApi.injectEndpoints({
   endpoints: (builder) => ({
     createVendor: builder.mutation<{ vendor: { id: string; slug: string } }, CreateVendorForm>({
       query: (body) => ({ url: "vendor", method: "POST", body }),
     }),
+    // A 409 with details.requiresReview asks to resend with acknowledgeReview
+    updateVendorProfile: builder.mutation<
+      { vendor: OwnVendorProfile },
+      VendorProfileForm & { acknowledgeReview?: boolean }
+    >({
+      query: (body) => ({ url: "vendor/profile", method: "PUT", body }),
+    }),
+    setVendorPublished: builder.mutation<{ vendor: OwnVendorProfile }, boolean>({
+      query: (published) => ({
+        url: "vendor/profile/publish",
+        method: published ? "POST" : "DELETE",
+      }),
+    }),
   }),
 });
 
-export const { useCreateVendorMutation } = vendorApi;
+export const {
+  useCreateVendorMutation,
+  useUpdateVendorProfileMutation,
+  useSetVendorPublishedMutation,
+} = vendorApi;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { $Enums } from "@prisma/client";
-import { VENDOR_STEPS, vendorProgress } from "./vendor-steps";
+import { VENDOR_STATUS_LABELS, VENDOR_STEPS, vendorProgress } from "./vendor-steps";
 
 describe("vendorProgress", () => {
   it("walks a profile through the steps in order", () => {
@@ -11,6 +11,11 @@ describe("vendorProgress", () => {
       3,
       VENDOR_STEPS.length,
     ]);
+  });
+
+  it("moves a complete draft on to submitting", () => {
+    expect(vendorProgress("DRAFT", true).current).toBe(1);
+    expect(vendorProgress("DRAFT", false).current).toBe(0);
   });
 
   it("sends a rejected profile back to submitting, and flags it", () => {
@@ -24,6 +29,7 @@ describe("vendorProgress", () => {
   it("has a message for every status", () => {
     for (const status of Object.values($Enums.VendorStatus)) {
       expect(vendorProgress(status).message).not.toBe("");
+      expect(VENDOR_STATUS_LABELS[status]).not.toBe("");
     }
   });
 });
