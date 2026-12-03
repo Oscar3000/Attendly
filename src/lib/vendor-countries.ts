@@ -34,6 +34,8 @@ export interface VendorCountry {
   callingCode: string;
   // What a region is called on the form, e.g. "State"
   regionLabel: string;
+  // The IANA time zone a vendor's bookings default to (T-810)
+  timeZone: string;
   // ISO 3166-2 codes, in the order of the dropdown
   regions: { code: string; name: string }[];
   businessKinds: Record<VendorBusinessKind, BusinessKindRules>;
@@ -45,6 +47,7 @@ const NIGERIA: VendorCountry = {
   currencySymbol: "₦",
   callingCode: "234",
   regionLabel: "State",
+  timeZone: "Africa/Lagos",
   regions: [
     { code: "NG-AB", name: "Abia" },
     { code: "NG-AD", name: "Adamawa" },

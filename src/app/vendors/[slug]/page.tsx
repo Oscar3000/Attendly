@@ -5,6 +5,8 @@ import { getVendorPage, previewReason } from "@/server/vendors/public-vendor";
 import { excerptOf } from "@/server/repositories/vendor.repo";
 import { SiteHeader } from "@/components/vendors/site-header";
 import { VendorGallery } from "@/components/vendors/vendor-gallery";
+import { AvailabilityStrip } from "@/components/vendors/availability-strip";
+import { AVAILABILITY_MONTHS } from "@/lib/vendor-bookings";
 import { buttonClasses } from "@/components/ui/button";
 import { PRICE_BANDS, categoryLabel } from "@/lib/vendor-categories";
 import { regionName, vendorCountry } from "@/lib/vendor-countries";
@@ -33,13 +35,13 @@ const digits = (phone: string) => phone.replace(/\D/g, "");
 
 /**
  * A vendor's public page (T-808): photos, what they do, where, their price band, the verified
- * mark with its date, and how to reach them. Anything not listed publicly is a 404, except to
+ * mark with its date, taken days when the vendor shows them (T-810), and how to reach them. Anything not listed publicly is a 404, except to
  * its owner and operators, who see it with a preview banner
  */
 export default async function VendorPage({ params }: { params: Params }) {
   const page = await getVendorPage((await params).slug);
   if (!page) notFound();
-  const { profile, imageIds, listed, ownerViewing, signedIn } = page;
+  const { profile, imageIds, listed, ownerViewing, signedIn, availability } = page;
 
   const region = regionName(profile.country, profile.region);
   const band = PRICE_BANDS.find(({ band }) => band === profile.priceBand);
@@ -178,32 +180,41 @@ export default async function VendorPage({ params }: { params: Params }) {
         </div>
 
         <div className="mt-10 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-          <section aria-labelledby="about-heading" className="rounded-[24px] bg-card p-7">
-            <h2
-              id="about-heading"
-              className="mb-3 font-display text-[26px] font-extrabold tracking-tight"
-            >
-              About
-            </h2>
-            <p className="whitespace-pre-line text-slate">{profile.description}</p>
-            {profile.eventTypes.length > 0 && (
-              <>
-                <h3 className="mt-6 mb-2 font-semibold">Works at</h3>
-                <ul className="flex flex-wrap gap-2">
-                  {DIRECTORY_EVENT_TYPES.filter(({ value }) =>
-                    profile.eventTypes.includes(value),
-                  ).map(({ value, label }) => (
-                    <li
-                      key={value}
-                      className="rounded-full border-[1.5px] border-line px-3 py-1.5 text-sm"
-                    >
-                      {label}
-                    </li>
-                  ))}
-                </ul>
-              </>
+          <div className="flex flex-col gap-6">
+            <section aria-labelledby="about-heading" className="rounded-[24px] bg-card p-7">
+              <h2
+                id="about-heading"
+                className="mb-3 font-display text-[26px] font-extrabold tracking-tight"
+              >
+                About
+              </h2>
+              <p className="whitespace-pre-line text-slate">{profile.description}</p>
+              {profile.eventTypes.length > 0 && (
+                <>
+                  <h3 className="mt-6 mb-2 font-semibold">Works at</h3>
+                  <ul className="flex flex-wrap gap-2">
+                    {DIRECTORY_EVENT_TYPES.filter(({ value }) =>
+                      profile.eventTypes.includes(value),
+                    ).map(({ value, label }) => (
+                      <li
+                        key={value}
+                        className="rounded-full border-[1.5px] border-line px-3 py-1.5 text-sm"
+                      >
+                        {label}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </section>
+            {availability && (
+              <AvailabilityStrip
+                takenDays={availability.takenDays}
+                today={availability.today}
+                months={AVAILABILITY_MONTHS}
+              />
             )}
-          </section>
+          </div>
 
           <section
             id="contact"

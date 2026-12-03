@@ -7,7 +7,17 @@ import "server-only";
 import { cache } from "react";
 import { getCurrentUser } from "@/server/auth/current-user";
 import { operatorRoleOf } from "@/lib/operator-roles";
+import { vendorBookingRepo } from "@/server/repositories/vendor-booking.repo";
 import { vendorImageRepo } from "@/server/repositories/vendor-image.repo";
+import { vendorCountry } from "@/lib/vendor-countries";
+import {
+  AVAILABILITY_MONTHS,
+  addDays,
+  addMonths,
+  dateRangeBounds,
+  localDate,
+  monthOf,
+} from "@/lib/vendor-bookings";
 import { vendorRepo, type VendorProfile } from "@/server/repositories/vendor.repo";
 
 export interface VendorPage {
@@ -18,6 +28,8 @@ export interface VendorPage {
   // The signed-in owner, who gets a link to edit
   ownerViewing: boolean;
   signedIn: boolean;
+  // Taken dates ahead, when the vendor shows them (T-810); null when they don't
+  availability: { today: string; takenDays: string[] } | null;
 }
 
 // The listed profile only: for the link preview image, which is fetched without a session
@@ -33,8 +45,25 @@ export const getVendorPage = cache(async (slug: string): Promise<VendorPage | un
   // Owners and operators were let through whatever the status: is the public let through too?
   const listed = viewer ? (await getListedVendor(slug)) !== undefined : true;
   const imageIds = (await vendorImageRepo.list(profile.id)).map(({ id }) => id);
-  return { profile, imageIds, listed, ownerViewing, signedIn: user !== null };
+  return {
+    profile,
+    imageIds,
+    listed,
+    ownerViewing,
+    signedIn: user !== null,
+    availability: profile.showAvailability ? await availabilityOf(profile) : null,
+  };
 });
+
+// The next AVAILABILITY_MONTHS of taken days, from today on the vendor's country's clock
+async function availabilityOf(profile: VendorProfile) {
+  const timeZone = vendorCountry(profile.country)?.timeZone ?? "UTC";
+  const today = localDate(new Date(), timeZone);
+  const last = addDays(`${addMonths(monthOf(today), AVAILABILITY_MONTHS)}-01`, -1);
+  const bounds = dateRangeBounds(today, last);
+  const takenDays = await vendorBookingRepo.takenDays(profile.id, bounds.from, bounds.to);
+  return { today, takenDays: takenDays.filter((day) => day >= today && day <= last) };
+}
 
 // Why a preview isn't public, for its banner
 export function previewReason(profile: VendorProfile): string {

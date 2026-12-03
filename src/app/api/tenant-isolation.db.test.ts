@@ -72,6 +72,10 @@ const ROUTE_POLICY: Record<
   "/api/vendor/documents": { POST: "victim" },
   "/api/vendor/documents/[id]": { GET: "victim", DELETE: "victim" },
   "/api/vendor/verification": { POST: "victim" },
+  // The caller's own calendar (T-810); bookings.db.test.ts attacks another vendor's bookings
+  "/api/vendor/bookings": { GET: "victim", POST: "victim" },
+  "/api/vendor/bookings/[id]": { PUT: "victim", DELETE: "victim" },
+  "/api/vendor/availability": { PUT: "victim" },
   "/api/operator/vendors/[id]/documents/[docId]": "operator",
   "/api/auth/[...all]": "not tenant data",
   "/api/health": "not tenant data",
@@ -155,6 +159,21 @@ const BODIES: Partial<Record<string, unknown | ((victim: { token: string }) => u
     acknowledgeReview: true,
   },
   "PATCH /api/vendor/images": { ids: [] },
+  "POST /api/vendor/bookings": {
+    title: "Intruder's gig",
+    startsAt: "2027-01-01T10:00",
+    endsAt: "2027-01-01T12:00",
+    timezone: "Africa/Lagos",
+    status: "CONFIRMED",
+  },
+  "PUT /api/vendor/bookings/[id]": {
+    title: "Intruder's gig",
+    startsAt: "2027-01-01T10:00",
+    endsAt: "2027-01-01T12:00",
+    timezone: "Africa/Lagos",
+    status: "CONFIRMED",
+  },
+  "PUT /api/vendor/availability": { show: true },
   "POST /api/door/[token]/check-in": ({ token }: { token: string }) => ({ code: token }),
   "POST /api/events/[eventId]/check-in": ({ token }: { token: string }) => ({ code: token }),
 };

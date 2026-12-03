@@ -125,45 +125,47 @@ model Verification {
 
 // An event a host runs (wedding, birthday...). Invitations move onto events in T-302 – T-304
 model Event {
-  id            String       @id @default(cuid())
+  id             String          @id @default(cuid())
   // Deleting the owner's account deletes their events
-  ownerId       String
-  owner         User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  ownerId        String
+  owner          User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   // Public URL segment for the event page (/e/[slug], T-403)
-  slug          String       @unique
-  type          EventType
-  title         String
+  slug           String          @unique
+  type           EventType
+  title          String
   // When the event starts, stored in UTC; timezone is the IANA zone to display it in
-  date          DateTime
-  timezone      String
+  date           DateTime
+  timezone       String
   // Optional so an event can be created before the venue is settled
-  venueName     String?
-  venueAddress  String?
-  rsvpDeadline  DateTime?
+  venueName      String?
+  venueAddress   String?
+  rsvpDeadline   DateTime?
   // Content for the public event page (T-403); all optional so a new event works without them
   // Shown in the hero, e.g. "Pamela & Oscar"; the title is used when empty
-  hostNames     String?
+  hostNames      String?
   // The line above the names, e.g. "Solemnly request your presence..."; empty uses the event type's wording (T-407)
-  headline      String?
+  headline       String?
   // A short line under the names
-  tagline       String?
+  tagline        String?
   // [{ name, detail? }], see src/lib/event-content.ts; [] when unset
-  familyLines   Json         @default("[]")
-  dressCode     String?
+  familyLines    Json            @default("[]")
+  dressCode      String?
   // Colours of the day, [{ name, hex }]; [] when unset
-  colorPalette  Json         @default("[]")
-  coverImageUrl String?
+  colorPalette   Json            @default("[]")
+  coverImageUrl  String?
   // Free text for anything else, e.g. a church service before the reception
-  notes         String?
+  notes          String?
   // Theme preset id for the event page (T-405): colours and fonts, see src/lib/themes.ts.
   // Unknown ids read as the default
-  theme         String       @default("terracotta")
-  invitations   Invitation[]
-  images        EventImage[]
-  checkIns      CheckIn[]
-  doorLinks     DoorLink[]
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  theme          String          @default("terracotta")
+  invitations    Invitation[]
+  images         EventImage[]
+  checkIns       CheckIn[]
+  doorLinks      DoorLink[]
+  // Vendors' calendar entries for this event (T-812 links them); deleting the event keeps them
+  vendorBookings VendorBooking[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
 
   @@index([ownerId])
   @@map("events")
@@ -390,6 +392,8 @@ model VendorProfile {
   // Where inquiries go (the account email when empty); never shown publicly
   contactEmail        String?
   showPhonePublicly   Boolean            @default(false)
+  // Show which days are taken on the public page, next six months, no details (T-810)
+  showAvailability    Boolean            @default(false)
   // The terms the vendor accepted when registering (T-803): LEGAL.termsVersion, and when
   termsVersion        String
   termsAcceptedAt     DateTime
@@ -405,6 +409,7 @@ model VendorProfile {
   images              VendorImage[]
   documents           VendorDocument[]
   placements          VendorPlacement[]
+  bookings            VendorBooking[]
   createdAt           DateTime           @default(now())
   updatedAt           DateTime           @updatedAt
 
@@ -470,4 +475,38 @@ model VendorPlacement {
   @@index([category, startsAt, endsAt])
   @@index([vendorId])
   @@map("vendor_placements")
+}
+
+enum VendorBookingStatus {
+  INQUIRY
+  TENTATIVE
+  CONFIRMED
+  CANCELLED
+
+  @@map("vendor_booking_status")
+}
+
+// A gig in a vendor's calendar (T-810): added by hand, from an inquiry (T-811) or an Attendly
+// event that attached the vendor (T-812). Times are UTC with the booking's IANA timezone
+model VendorBooking {
+  id        String              @id @default(cuid())
+  vendorId  String
+  vendor    VendorProfile       @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  // An Attendly event, when the booking came from one; deleting it keeps the booking
+  eventId   String?
+  event     Event?              @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  title     String
+  startsAt  DateTime
+  endsAt    DateTime
+  timezone  String
+  venueName String?
+  status    VendorBookingStatus @default(CONFIRMED)
+  // Private to the vendor
+  notes     String?
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+
+  @@index([vendorId, startsAt])
+  @@index([eventId])
+  @@map("vendor_bookings")
 }

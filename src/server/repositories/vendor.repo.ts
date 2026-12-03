@@ -51,6 +51,8 @@ export interface VendorProfileInput {
 // Undefined (or missing) leaves a field unchanged; null clears an optional one
 export type VendorProfileUpdate = { [K in keyof VendorProfileInput]?: VendorProfileInput[K] } & {
   slugChangedAt?: Date | undefined;
+  // The calendar's "Show my availability publicly" (T-810)
+  showAvailability?: boolean | undefined;
   status?: VendorStatus | undefined;
   verifiedAt?: Date | null | undefined;
   verifiedByUserId?: string | null | undefined;

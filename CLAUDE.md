@@ -56,13 +56,14 @@ src/
     dashboard/vendor/         # Vendor dashboard (Phase 8): status card and section nav (VENDOR_SECTIONS); requireVendorProfile() sends an account without a profile to new/
     dashboard/vendor/new/     # Become a vendor (T-803): POST /api/vendor creates a DRAFT profile; signed-out visitors go to /signup?next=
     dashboard/vendor/verification/ # Verification (T-806): required documents (POST /api/vendor/documents), Submit for review (POST /api/vendor/verification)
+    dashboard/vendor/calendar/ # Calendar (T-810): month grid, next 90 days, add/edit in a side panel, public availability toggle
     dashboard/vendor/profile/ # Profile editor (T-804): photos (T-805, saved at once), every public field (PUT /api/vendor/profile) and the publish card (POST/DELETE /api/vendor/profile/publish)
     dashboard/events/[eventId]/ # Event dashboard, settings, check-in scanner, door helper links, create/edit/bulk/success pages; layout checks ownership (404 otherwise) and shows the public page link
     api/
       auth/login|logout/      # Admin auth endpoints
       events/                 # POST: create an event (any signed-in user becomes its owner)
       vendors/                # Public directory JSON (GET, same query as /vendors), no sign-in
-      vendor/                 # The caller's vendor profile (requireVendorProfile): POST creates it (409 if they have one); profile/ PUT edits it, profile/publish/ POST publishes, DELETE unpublishes; images/ POST uploads, PATCH reorders, images/[id] DELETE; documents/ POST, documents/[id] GET / DELETE; verification/ POST submits for review
+      vendor/                 # The caller's vendor profile (requireVendorProfile): POST creates it (409 if they have one); profile/ PUT edits it, profile/publish/ POST publishes, DELETE unpublishes; images/ POST uploads, PATCH reorders, images/[id] DELETE; documents/ POST, documents/[id] GET / DELETE; verification/ POST submits for review; bookings/ GET (?from=&to=) / POST, bookings/[id] PUT / DELETE; availability/ PUT
       events/[eventId]/       # Event-scoped, owner only (requireEventOwner): PUT settings, invitations (+ [id], bulk), metrics, status, check-in, check-ins (+ [checkInId] undo), door-links (+ [linkId])
       door/[token]/check-in/  # A door helper's check-in (link token, no sign-in); same scan() as the host's
       health/                 # Health check
@@ -89,7 +90,7 @@ src/
     events/                   # The event form's values and validation
     home/                     # The public event page: hero, countdown, details cards, colour swatches
     legal/                    # LegalPage: the privacy policy and terms' shell (contents list, linkable sections, draft notice)
-    vendors/                  # Public vendor pages: SiteHeader, VendorCardView, VendorGallery
+    vendors/                  # Public vendor pages: SiteHeader, VendorCardView, VendorGallery, AvailabilityStrip
     landing/                  # The product landing page at / (sign-up CTA, or "Your events" when signed in); "Vendors for your day" (LandingVendors, T-809): placed vendors by category tab, or the newest
   lib/
     types.ts                  # TypeScript interfaces
@@ -97,6 +98,7 @@ src/
     vendor-categories.ts      # Vendor categories (label, URL value) and price bands (T-801)
     vendor-countries.ts       # Countries open to vendors: currency, regions (ISO 3166-2), required documents; registration number and phone normalising
     vendor-documents.ts       # Verification documents (T-806): limits, what a submission needs, when documents can change
+    vendor-bookings.ts        # Vendor bookings (T-810): statuses, the local days a booking covers, month grids, clashes
     placement-months.ts       # Placement months (T-809): "YYYY-MM" keys, their range on Lagos time, labels
     vendor-directory.ts       # The directory's URL: parseDirectoryQuery(), directoryHref()
     vendor-profile.ts         # Vendor profile rules (T-804): limits, slugError(), publishGaps(), which changes need a new review, isProfileComplete()
@@ -106,7 +108,7 @@ src/
     invitation-image.ts       # The downloadable/shareable invitation image (canvas), from the event's details
   server/                     # Server-only code (`import 'server-only'`)
     db/client.ts              # Prisma client singleton
-    repositories/             # invitation.repo.ts, event.repo.ts, metrics.repo.ts, image.repo.ts, check-in.repo.ts, door-link.repo.ts, operator-user.repo.ts, operator-audit.repo.ts, staff.repo.ts, platform-metrics.repo.ts, vendor.repo.ts, vendor-image.repo.ts, vendor-document.repo.ts, placement.repo.ts (all Prisma queries)
+    repositories/             # invitation.repo.ts, event.repo.ts, metrics.repo.ts, image.repo.ts, check-in.repo.ts, door-link.repo.ts, operator-user.repo.ts, operator-audit.repo.ts, staff.repo.ts, platform-metrics.repo.ts, vendor.repo.ts, vendor-image.repo.ts, vendor-document.repo.ts, vendor-booking.repo.ts, placement.repo.ts (all Prisma queries)
     vendors/                  # requireVendorProfile(), createVendor() (slug from the business name, terms version recorded), updateVendorProfile() / publishVendor() / unpublishVendor() (T-804), vendor-documents.ts (documents, submitting, documentResponse()), vendor-review.ts (operators' decisions), vendor-emails.ts, public-vendor.ts (getVendorPage(): what /vendors/[slug] shows, and to whom)
     operator/audit.ts         # recordOperatorAction(): the only writer of the operator audit trail
     operator/user-access.ts   # userAccess() (what an operator may do to an account) and getImpersonation()
@@ -133,6 +135,7 @@ src/middleware.ts              # Account route protection (session cookie presen
 - `StaffInvite` (`staff_invites`): id (cuid), email (lowercased), role, tokenHash (SHA-256 of the token in `/staff-invite/<token>`, shown once), invitedById? → User (set null), createdAt, expiresAt (7 days), acceptedAt?, revokedAt?. An owner's invite for an email with no account (T-704); a new invite for the same email revokes the old one
 - `EventImage` (`event_images`): id (uuid), eventId → Event (cascade delete), bytes (re-encoded WebP), contentType, createdAt. Uploaded covers, served at `/uploads/<id>.webp`
 - `VendorProfile` (`vendor_profiles`, Phase 8, decided in `docs/decisions/vendors.md`): id (cuid), userId → User (unique, cascade delete), slug (unique, `/vendors/<slug>`; the vendor can change it once, `slugChangedAt?`), businessName, businessKind (REGISTERED|SOLE_TRADER), registrationNumber? (normalised, `RC1234567`), category + secondaryCategories (`VendorCategory`, at most two, never the primary), specialty?, description, country (ISO, from `vendor-countries.ts`), region (ISO 3166-2), serviceArea?, currency (from the country), priceBand? (1–4), eventTypes, phone?/whatsapp? (E.164), website?, instagram?, contactEmail? (never public), showPhonePublicly, termsVersion + termsAcceptedAt (the terms accepted at registration, `LEGAL.termsVersion`), status (DRAFT|PENDING_REVIEW|VERIFIED|PUBLISHED|REJECTED|SUSPENDED), submittedAt? (when it last went to review), rejectionReason? (shown to the vendor), verifiedAt?, verifiedByUserId? → User (set null), publishedAt?, createdAt, updatedAt. Public only when PUBLISHED and the owner isn't banned (`publicVendorWhere()` in `vendor.repo.ts`)
+- `VendorBooking` (`vendor_bookings`, T-810): id (cuid), vendorId → VendorProfile (cascade delete), eventId? → Event (set null; T-812), title, startsAt + endsAt (UTC, CHECK end after start) + timezone (IANA), venueName?, status (INQUIRY|TENTATIVE|CONFIRMED|CANCELLED), notes? (private), createdAt, updatedAt. `VendorProfile.showAvailability` (default off) shows CONFIRMED and TENTATIVE days on the public page
 - `VendorImage` (`vendor_images`): like `EventImage` plus position (lowest is the cover); served by `/uploads` too; at most 12 and 24 MB per profile (T-805). `VendorDocument` (`vendor_documents`): verification documents (kind, bytes, contentType, reviewedAt?, reviewNote?), private, never served by `/uploads`; unreviewed ones are under review, reviewed ones are deleted after 30 days (`npm run vendors:purge-documents`, T-806). `VendorPlacement` (`vendor_placements`): vendorId, category (never OTHER), startsAt, endsAt, source (MANUAL|PAID), paymentRef?, amountPaid? (minor units), currency?, createdByUserId? → User (set null). All cascade with the profile; CHECK constraints in the migration guard price band, secondary categories and placements
 - Better Auth tables: `users`, `sessions`, `accounts`, `verifications` (create users through Better Auth, never with Prisma directly). The admin plugin adds `role` ("user", or a staff role; null on older accounts means "user"), `banned`, `banReason`, `banExpires` to `users` and `impersonatedBy` to `sessions`
 
