@@ -228,8 +228,13 @@ describe("the vendor calendar API", () => {
 describe("public availability", () => {
   const strip = async () => {
     browser.cookie = "";
+    // The root layout provides the store the inquiry form (T-811) uses
     const html = renderToStaticMarkup(
-      await VendorPage({ params: Promise.resolve({ slug: "dj-kaycee" }) }),
+      createElement(
+        ReduxProvider,
+        null,
+        await VendorPage({ params: Promise.resolve({ slug: "dj-kaycee" }) }),
+      ),
     );
     return html.includes("Availability") ? html : null;
   };

@@ -4,7 +4,7 @@
  * show it
  */
 import "server-only";
-import { linkEmail } from "@/server/auth/auth-emails";
+import { escapeHtml, linkEmail } from "@/server/auth/auth-emails";
 import { prisma } from "@/server/db/client";
 import { sendEmail, type Email } from "@/server/email/send-email";
 import { operatorRoleOf, roleHasPermission } from "@/lib/operator-roles";
@@ -81,4 +81,73 @@ export async function notifyVerifiers(
 ): Promise<void> {
   const recipients = await verifierEmails();
   await sendVendorEmails(...recipients.map((to) => reviewRequestedEmail(to, businessName, reason)));
+}
+
+const INBOX_URL = () => absoluteUrl("/dashboard/vendor/inquiries");
+
+export interface InquiryEmailDetails {
+  businessName: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  // "Saturday, May 22, 2027"
+  eventDate: string | null;
+  venue: string | null;
+  guests: number | null;
+  eventTitle: string | null;
+  message: string;
+}
+
+// To the vendor (T-811): the whole inquiry, replies going straight to the sender
+export function inquiryEmail(to: string, details: InquiryEmailDetails): Email {
+  const facts = [
+    ["From", `${details.name} <${details.email}>`],
+    ["Phone", details.phone],
+    ["Event", details.eventTitle],
+    ["Date", details.eventDate],
+    ["Venue", details.venue],
+    ["Guests", details.guests === null ? null : `About ${details.guests}`],
+  ].filter((fact): fact is [string, string] => Boolean(fact[1]));
+  const intro = `${details.name} sent ${details.businessName} an inquiry through Attendly.`;
+  const outro =
+    "Reply to this email to answer them directly. Your email address isn't shown on your page.";
+  return {
+    to,
+    replyTo: details.email,
+    subject: `New inquiry from ${details.name}`,
+    text: [
+      intro,
+      facts.map(([label, value]) => `${label}: ${value}`).join("\n"),
+      details.message,
+      `All your inquiries: ${INBOX_URL()}`,
+      outro,
+    ].join("\n\n"),
+    html: [
+      `<p>${escapeHtml(intro)}</p>`,
+      `<table>${facts
+        .map(
+          ([label, value]) =>
+            `<tr><td style="color:#666666;padding-right:12px">${escapeHtml(label)}</td><td>${escapeHtml(value)}</td></tr>`,
+        )
+        .join("")}</table>`,
+      `<p style="white-space:pre-line">${escapeHtml(details.message)}</p>`,
+      `<p><a href="${escapeHtml(INBOX_URL())}" style="color:#16141D;font-weight:600">All your inquiries</a></p>`,
+      `<p style="color:#666666;font-size:13px">${escapeHtml(outro)}</p>`,
+    ].join("\n"),
+  };
+}
+
+/**
+ * To the sender (T-811): a receipt. It never repeats their message, so the form can't be used
+ * to send someone else's words to an address of the sender's choosing
+ */
+export function inquiryReceiptEmail(to: string, businessName: string, vendorUrl: string): Email {
+  return linkEmail(
+    to,
+    `Your message to ${businessName} was sent`,
+    `We passed your inquiry to ${businessName}. They'll reply to you directly, by email or phone.`,
+    `See ${businessName} on Attendly`,
+    vendorUrl,
+    "If you didn't send this, someone used your email address on Attendly; you can ignore it.",
+  );
 }

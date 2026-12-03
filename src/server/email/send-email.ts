@@ -12,6 +12,8 @@ export interface Email {
   // Plain text is always sent; html is optional
   text: string;
   html?: string;
+  // Where replies go, e.g. the host who sent a vendor inquiry (T-811)
+  replyTo?: string;
 }
 
 const RESEND_URL = "https://api.resend.com/emails";
@@ -37,7 +39,14 @@ export async function sendEmail(email: Email): Promise<void> {
   }
 
   console.info(
-    [`[email] To: ${email.to}`, `[email] Subject: ${email.subject}`, "", email.text, ""].join("\n"),
+    [
+      `[email] To: ${email.to}`,
+      ...(email.replyTo ? [`[email] Reply-To: ${email.replyTo}`] : []),
+      `[email] Subject: ${email.subject}`,
+      "",
+      email.text,
+      "",
+    ].join("\n"),
   );
 }
 
@@ -51,6 +60,7 @@ async function sendWithResend(email: Email, apiKey: string, from: string): Promi
       subject: email.subject,
       text: email.text,
       ...(email.html ? { html: email.html } : {}),
+      ...(email.replyTo ? { reply_to: email.replyTo } : {}),
     }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });

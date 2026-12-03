@@ -76,11 +76,16 @@ const ROUTE_POLICY: Record<
   "/api/vendor/bookings": { GET: "victim", POST: "victim" },
   "/api/vendor/bookings/[id]": { PUT: "victim", DELETE: "victim" },
   "/api/vendor/availability": { PUT: "victim" },
+  // The caller's own inquiries (T-811); inquiries.db.test.ts attacks another vendor's
+  "/api/vendor/inquiries/[id]": { PATCH: "victim" },
+  "/api/vendor/inquiries/[id]/booking": { POST: "victim" },
   "/api/operator/vendors/[id]/documents/[docId]": "operator",
   "/api/auth/[...all]": "not tenant data",
   "/api/health": "not tenant data",
   // The public vendor directory (T-807): published profiles' cards only, for anyone
   "/api/vendors": "not tenant data",
+  // Anyone can send a listed vendor an inquiry (T-811); it reads nothing back
+  "/api/vendors/[slug]/inquiries": "not tenant data",
 };
 
 // Every route module, keyed by its URL path ("./events/[eventId]/route.ts" -> "/api/events/[eventId]")
@@ -174,6 +179,7 @@ const BODIES: Partial<Record<string, unknown | ((victim: { token: string }) => u
     status: "CONFIRMED",
   },
   "PUT /api/vendor/availability": { show: true },
+  "PATCH /api/vendor/inquiries/[id]": { status: "ARCHIVED" },
   "POST /api/door/[token]/check-in": ({ token }: { token: string }) => ({ code: token }),
   "POST /api/events/[eventId]/check-in": ({ token }: { token: string }) => ({ code: token }),
 };

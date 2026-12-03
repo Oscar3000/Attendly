@@ -1,0 +1,78 @@
+/**
+ * Request schemas for vendor inquiries (T-811)
+ */
+import "server-only";
+import { z } from "zod";
+import {
+  GUESTS_MAX,
+  HONEYPOT_FIELD,
+  MESSAGE_MAX,
+  MESSAGE_MIN,
+  NAME_MAX,
+  VENUE_MAX,
+} from "@/lib/vendor-inquiries";
+import { DEFAULT_VENDOR_COUNTRY, normalizePhone } from "@/lib/vendor-countries";
+
+const optional = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, `Keep it under ${max} characters`)
+    .optional()
+    .transform((value) => value || null);
+
+// POST /api/vendors/[slug]/inquiries: the form on a vendor's page
+export const inquirySchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(1, "Enter your name")
+      .max(NAME_MAX, `Keep it under ${NAME_MAX} characters`),
+    email: z
+      .email("Enter your email address")
+      .max(254)
+      .transform((value) => value.toLowerCase()),
+    phone: optional(40),
+    eventDate: z
+      .union([z.iso.date("Enter a date"), z.literal("")])
+      .optional()
+      .transform((value) => value || null),
+    venue: optional(VENUE_MAX),
+    guests: z
+      .union([
+        z.coerce.number().int("Enter a whole number").min(1, "At least 1").max(GUESTS_MAX),
+        z.literal(""),
+      ])
+      .optional()
+      .transform((value) => (value === "" || value === undefined ? null : value)),
+    message: z
+      .string()
+      .trim()
+      .min(MESSAGE_MIN, "Tell the vendor a little about what you need")
+      .max(MESSAGE_MAX, `Keep it under ${MESSAGE_MAX} characters`),
+    // One of the signed-in sender's events; checked against their account
+    eventId: optional(64),
+    [HONEYPOT_FIELD]: z.string().optional(),
+  })
+  .transform((input, ctx) => {
+    if (!input.phone) return { ...input, phone: null };
+    // Numbers are read as Nigerian unless they start with +: the launch market
+    const phone = normalizePhone(DEFAULT_VENDOR_COUNTRY, input.phone);
+    if (!phone) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["phone"],
+        message: "Enter a phone number, e.g. 0801 234 5678",
+      });
+      return z.NEVER;
+    }
+    return { ...input, phone };
+  });
+
+export type InquiryInput = z.infer<typeof inquirySchema>;
+
+// PATCH /api/vendor/inquiries/[id]
+export const inquiryStatusSchema = z.object({
+  status: z.enum(["NEW", "REPLIED", "ARCHIVED"], "Choose a status"),
+});

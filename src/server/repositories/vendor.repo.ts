@@ -233,6 +233,14 @@ export const vendorRepo = {
     });
   },
 
+  // Where vendor emails go when the profile has no contact email: the owner's account address
+  async ownerEmail(userId: string): Promise<string | undefined> {
+    return (
+      (await prisma.user.findUnique({ where: { id: userId }, select: { email: true } }))?.email ??
+      undefined
+    );
+  },
+
   async findById(id: string): Promise<VendorProfile | undefined> {
     return (await prisma.vendorProfile.findUnique({ where: { id } })) ?? undefined;
   },

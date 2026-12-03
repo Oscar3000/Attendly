@@ -6,6 +6,8 @@ import { excerptOf } from "@/server/repositories/vendor.repo";
 import { SiteHeader } from "@/components/vendors/site-header";
 import { VendorGallery } from "@/components/vendors/vendor-gallery";
 import { AvailabilityStrip } from "@/components/vendors/availability-strip";
+import { InquiryForm } from "@/components/vendors/inquiry-form";
+import { inquiryEventOptions } from "@/server/vendors/vendor-inquiries";
 import { AVAILABILITY_MONTHS } from "@/lib/vendor-bookings";
 import { buttonClasses } from "@/components/ui/button";
 import { PRICE_BANDS, categoryLabel } from "@/lib/vendor-categories";
@@ -41,7 +43,7 @@ const digits = (phone: string) => phone.replace(/\D/g, "");
 export default async function VendorPage({ params }: { params: Params }) {
   const page = await getVendorPage((await params).slug);
   if (!page) notFound();
-  const { profile, imageIds, listed, ownerViewing, signedIn, availability } = page;
+  const { profile, imageIds, listed, ownerViewing, signedIn, availability, viewer } = page;
 
   const region = regionName(profile.country, profile.region);
   const band = PRICE_BANDS.find(({ band }) => band === profile.priceBand);
@@ -177,6 +179,11 @@ export default async function VendorPage({ params }: { params: Params }) {
               )}
             </p>
           </div>
+          {listed && (
+            <a href="#contact" className={buttonClasses()}>
+              Contact
+            </a>
+          )}
         </div>
 
         <div className="mt-10 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
@@ -227,7 +234,7 @@ export default async function VendorPage({ params }: { params: Params }) {
             >
               Get in touch
             </h2>
-            {contacts.length > 0 ? (
+            {contacts.length > 0 && (
               <>
                 <p className="mt-1.5 text-[15px] text-mist">
                   Say you found {profile.businessName} on Attendly.
@@ -252,10 +259,17 @@ export default async function VendorPage({ params }: { params: Params }) {
                   ))}
                 </ul>
               </>
+            )}
+            {listed ? (
+              <InquiryForm
+                slug={profile.slug}
+                businessName={profile.businessName}
+                events={viewer ? await inquiryEventOptions(viewer.id) : []}
+                sender={viewer && { name: viewer.name, email: viewer.email }}
+              />
             ) : (
-              <p className="mt-1.5 text-[15px] text-mist">
-                {profile.businessName} takes inquiries through Attendly. Sending one from this page
-                is coming soon.
+              <p className="mt-5 text-[15px] text-mist">
+                The inquiry form works once the page is published.
               </p>
             )}
           </section>
