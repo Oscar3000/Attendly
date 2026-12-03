@@ -67,6 +67,12 @@ const ROUTE_POLICY: Record<
   // The caller's own gallery only (T-805); images.db.test.ts attacks another vendor's photos
   "/api/vendor/images": { POST: "victim", PATCH: "victim" },
   "/api/vendor/images/[id]": { DELETE: "victim" },
+  // The caller's own documents and submission (T-806); documents.db.test.ts attacks another
+  // vendor's documents by id
+  "/api/vendor/documents": { POST: "victim" },
+  "/api/vendor/documents/[id]": { GET: "victim", DELETE: "victim" },
+  "/api/vendor/verification": { POST: "victim" },
+  "/api/operator/vendors/[id]/documents/[docId]": "operator",
   "/api/auth/[...all]": "not tenant data",
   "/api/health": "not tenant data",
 };

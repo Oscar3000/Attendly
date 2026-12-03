@@ -33,6 +33,7 @@ describe.each(pages)("the %s", (_name, Page, version) => {
 describe("the privacy policy", () => {
   it("has the sections other pages link to", () => {
     const html = renderToStaticMarkup(PrivacyPage());
-    for (const id of ["guests", "cookies", "rights"]) expect(html).toContain(`id="${id}"`);
+    for (const id of ["guests", "vendors", "cookies", "rights"])
+      expect(html).toContain(`id="${id}"`);
   });
 });

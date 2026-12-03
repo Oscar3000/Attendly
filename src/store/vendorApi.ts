@@ -4,7 +4,7 @@
  */
 import type { VendorStatus } from "@prisma/client";
 import type { VendorCategory } from "@/lib/vendor-categories";
-import type { VendorBusinessKind } from "@/lib/vendor-countries";
+import type { VendorBusinessKind, VendorDocumentKind } from "@/lib/vendor-countries";
 import type { CreateEventForm } from "./eventInvitationApi";
 import { invitationApi } from "./invitationApi";
 
@@ -59,6 +59,7 @@ export interface OwnVendorProfile extends Omit<
   priceBand: number | null;
   status: VendorStatus;
   slugChangedAt: string | null;
+  rejectionReason: string | null;
   publishedAt: string | null;
   currency: string;
   registrationNumber: string | null;
@@ -75,6 +76,16 @@ export interface OwnVendorProfile extends Omit<
 export interface GalleryPhoto {
   id: string;
   url: string;
+}
+
+// A verification document (T-806), without its bytes; GET /api/vendor/documents/<id> has them
+export interface VendorDocumentInfo {
+  id: string;
+  kind: VendorDocumentKind;
+  contentType: string;
+  size: number;
+  createdAt: string;
+  reviewedAt: string | null;
 }
 
 export const vendorApi = invitationApi.injectEndpoints({
@@ -103,6 +114,24 @@ export const vendorApi = invitationApi.injectEndpoints({
     deleteVendorImage: builder.mutation<{ images: GalleryPhoto[] }, string>({
       query: (id) => ({ url: `vendor/images/${encodeURIComponent(id)}`, method: "DELETE" }),
     }),
+    // Verification (T-806): document writes answer with every document, oldest first
+    uploadVendorDocument: builder.mutation<
+      { documents: VendorDocumentInfo[] },
+      { kind: VendorDocumentKind; file: File }
+    >({
+      query: ({ kind, file }) => {
+        const body = new FormData();
+        body.set("kind", kind);
+        body.set("file", file);
+        return { url: "vendor/documents", method: "POST", body };
+      },
+    }),
+    deleteVendorDocument: builder.mutation<{ documents: VendorDocumentInfo[] }, string>({
+      query: (id) => ({ url: `vendor/documents/${encodeURIComponent(id)}`, method: "DELETE" }),
+    }),
+    submitForVerification: builder.mutation<{ vendor: OwnVendorProfile }, void>({
+      query: () => ({ url: "vendor/verification", method: "POST" }),
+    }),
     setVendorPublished: builder.mutation<{ vendor: OwnVendorProfile }, boolean>({
       query: (published) => ({
         url: "vendor/profile/publish",
@@ -119,4 +148,7 @@ export const {
   useUploadVendorImageMutation,
   useReorderVendorImagesMutation,
   useDeleteVendorImageMutation,
+  useUploadVendorDocumentMutation,
+  useDeleteVendorDocumentMutation,
+  useSubmitForVerificationMutation,
 } = vendorApi;

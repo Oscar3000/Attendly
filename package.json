@@ -32,7 +32,8 @@
     "docker:clean": "docker-compose down -v && docker system prune -f"
   },
   "prisma": {
-    "seed": "tsx --conditions=react-server prisma/seed.ts"
+    "seed": "tsx --conditions=react-server prisma/seed.ts",
+    "vendors:purge-documents": "tsx --conditions=react-server scripts/purge-vendor-documents.ts"
   },
   "dependencies": {
     "@prisma/client": "5.19.1",

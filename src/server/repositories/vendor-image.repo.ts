@@ -5,8 +5,8 @@
  * callers (requireVendorProfile())
  */
 import "server-only";
-import { Prisma } from "@prisma/client";
 import { prisma } from "@/server/db/client";
+import { lockVendorProfile } from "./vendor.repo";
 
 export interface GalleryImage {
   id: string;
@@ -19,16 +19,7 @@ export type AddImageResult =
 
 export type RemoveImageResult = "removed" | "missing" | "last-of-published";
 
-type Tx = Prisma.TransactionClient;
-
 const order = [{ position: "asc" }, { createdAt: "asc" }, { id: "asc" }] as const;
-
-// Lock the profile for the rest of the transaction; its status, or undefined if it's gone
-async function lockProfile(tx: Tx, vendorId: string) {
-  const [row] = await tx.$queryRaw<{ status: string }[]>`
-    SELECT "status"::text FROM "vendor_profiles" WHERE "id" = ${vendorId} FOR UPDATE`;
-  return row?.status;
-}
 
 export const vendorImageRepo = {
   // The gallery in order, cover first
@@ -50,7 +41,7 @@ export const vendorImageRepo = {
     limits: { maxImages: number; maxBytes: number },
   ): Promise<AddImageResult> {
     return prisma.$transaction(async (tx): Promise<AddImageResult> => {
-      if (!(await lockProfile(tx, vendorId))) return { ok: false, reason: "missing" };
+      if (!(await lockVendorProfile(tx, vendorId))) return { ok: false, reason: "missing" };
 
       const [stats] = await tx.$queryRaw<{ count: number; bytes: bigint; last: number | null }[]>`
         SELECT count(*)::int AS "count",
@@ -76,7 +67,7 @@ export const vendorImageRepo = {
    */
   async reorder(vendorId: string, ids: string[]): Promise<boolean> {
     return prisma.$transaction(async (tx) => {
-      if (!(await lockProfile(tx, vendorId))) return false;
+      if (!(await lockVendorProfile(tx, vendorId))) return false;
       const current = await tx.vendorImage.findMany({ where: { vendorId }, select: { id: true } });
       const known = new Set(current.map(({ id }) => id));
       if (ids.length !== known.size || new Set(ids).size !== ids.length) return false;
@@ -92,7 +83,7 @@ export const vendorImageRepo = {
   // Delete one of the vendor's images; a published profile keeps at least one
   async remove(vendorId: string, imageId: string): Promise<RemoveImageResult> {
     return prisma.$transaction(async (tx): Promise<RemoveImageResult> => {
-      const status = await lockProfile(tx, vendorId);
+      const status = await lockVendorProfile(tx, vendorId);
       if (!status) return "missing";
       const count = await tx.vendorImage.count({ where: { vendorId } });
       const image = await tx.vendorImage.findFirst({

@@ -57,6 +57,11 @@ export default async function VendorDashboardPage() {
               </>
             )}
           </p>
+          {profile.status === "REJECTED" && profile.rejectionReason && (
+            <p className="mt-2 text-[17px]">
+              Our reviewer wrote: <q className="font-semibold">{profile.rejectionReason}</q>
+            </p>
+          )}
 
           {profile.status !== "SUSPENDED" && (
             <ol className="mt-5 grid gap-2">
@@ -100,6 +105,14 @@ export default async function VendorDashboardPage() {
                 className={buttonClasses({ variant: "secondary", size: "sm" })}
               >
                 {profile.status === "VERIFIED" ? "Publish your page" : "Complete your profile"}
+              </Link>
+            )}
+            {progress.current === 1 && (
+              <Link
+                href="/dashboard/vendor/verification"
+                className={buttonClasses({ variant: "secondary", size: "sm" })}
+              >
+                {profile.status === "REJECTED" ? "Fix and resubmit" : "Verify your business"}
               </Link>
             )}
             {profile.status === "PUBLISHED" && (

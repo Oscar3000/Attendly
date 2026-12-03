@@ -191,6 +191,20 @@ function shuffle<T>(items: T[]): T[] {
   return items;
 }
 
+/**
+ * Lock the profile's row for the rest of the transaction and return its status (undefined if
+ * it's gone). Every write that checks the profile's state first (gallery, documents, publish,
+ * review) takes it, so two such writes never decide on the same stale state
+ */
+export async function lockVendorProfile(
+  tx: Prisma.TransactionClient,
+  id: string,
+): Promise<VendorStatus | undefined> {
+  const [row] = await tx.$queryRaw<{ status: VendorStatus }[]>`
+    SELECT "status"::text AS "status" FROM "vendor_profiles" WHERE "id" = ${id} FOR UPDATE`;
+  return row?.status;
+}
+
 export const vendorRepo = {
   /**
    * A DRAFT profile for the account. Throws Prisma's P2002 when the account already has one
@@ -258,9 +272,7 @@ export const vendorRepo = {
     check: (profile: VendorProfile, imageCount: number) => void,
   ): Promise<VendorProfile | undefined> {
     return prisma.$transaction(async (tx) => {
-      const [locked] = await tx.$queryRaw<{ id: string }[]>`
-        SELECT "id" FROM "vendor_profiles" WHERE "id" = ${id} FOR UPDATE`;
-      if (!locked) return undefined;
+      if (!(await lockVendorProfile(tx, id))) return undefined;
       const profile = await tx.vendorProfile.findUniqueOrThrow({ where: { id } });
       check(profile, await tx.vendorImage.count({ where: { vendorId: id } }));
       return tx.vendorProfile.update({

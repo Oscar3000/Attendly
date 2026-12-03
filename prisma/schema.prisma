@@ -394,6 +394,10 @@ model VendorProfile {
   termsVersion        String
   termsAcceptedAt     DateTime
   status              VendorStatus       @default(DRAFT)
+  // When the vendor last submitted for review, or a reviewed change sent it back (T-806)
+  submittedAt         DateTime?
+  // The operator's reason for the last rejection, shown to the vendor until they resubmit
+  rejectionReason     String?
   verifiedAt          DateTime?
   verifiedByUserId    String?
   verifiedBy          User?              @relation("VendorVerifier", fields: [verifiedByUserId], references: [id], onDelete: SetNull)
@@ -406,6 +410,7 @@ model VendorProfile {
 
   @@index([status, category])
   @@index([status, country])
+  @@index([status, submittedAt])
   @@map("vendor_profiles")
 }
 
@@ -419,6 +424,8 @@ model VendorDocument {
   // Images re-encoded (no metadata); PDFs as uploaded
   bytes       Bytes
   contentType String
+  // Set when an operator approves or rejects the submission it was part of; deleted 30 days
+  // later (docs/decisions/vendors.md). Unreviewed documents are the ones under review
   reviewedAt  DateTime?
   reviewNote  String?
   createdAt   DateTime           @default(now())

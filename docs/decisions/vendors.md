@@ -109,14 +109,14 @@ Documents exist to let an operator make one decision. After that they're a liabi
 | When                                                              | What happens to the documents                                                                                    |
 | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Approved                                                          | Deleted **30 days** after `verifiedAt` (time to answer a dispute or a report about the listing)                  |
-| Rejected                                                          | Deleted 30 days after the rejection, unless the vendor has resubmitted; a resubmission restarts the clock        |
+| Rejected                                                          | Deleted 30 days after the rejection (as built in T-806, a resubmission doesn't restart the clock)                |
 | Vendor deletes a document before submitting                       | Deleted at once                                                                                                  |
 | Account or profile deleted                                        | Deleted at once by the cascade (database backups age out on their own schedule, which the privacy policy states) |
 | Re-review (business name or number changed, verification revoked) | The vendor uploads again; the old documents are already gone                                                     |
 
 What stays after deletion is the decision, not the evidence: `verifiedAt`, `verifiedByUserId`, and the audit row (T-702) recording which document kinds were checked and, for a registered business, the registration number. That's enough to show a listing was verified and by whom.
 
-The deletion runs as a scheduled job once T-904 has a job runner. Until then T-806 documents a manual step (one SQL statement an operator runs weekly) and the operator queue shows how many documents are overdue.
+The deletion runs as a scheduled job once T-904 has a job runner. Until then an operator runs `npm run vendors:purge-documents` weekly against the production `DATABASE_URL` (or the equivalent SQL, `DELETE FROM vendor_documents WHERE "reviewedAt" < now() - interval '30 days';`), and the verification queue shows how many documents are overdue (T-806).
 
 The privacy policy gains a "Vendors" section in T-806 that lists the documents, why we collect them and these retention periods; bump `LEGAL.privacyVersion` then.
 
