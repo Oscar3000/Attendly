@@ -1033,7 +1033,9 @@ Server-rendered, indexable list of PUBLISHED profiles with filters in the URL (`
 - **Depends on:** T-804, T-805, T-806
 - **Files:** ~12
 
-### T-808 · Vendor detail page `/vendors/[slug]` · M
+### ✅ T-808 · Vendor detail page `/vendors/[slug]` · M
+
+- **As built:** `src/app/vendors/[slug]/page.tsx` with `getVendorPage()` (`src/server/vendors/public-vendor.ts`, shared with the metadata) and a client `VendorGallery` (the chosen photo large, the others as thumbnails). It shows the categories (each linking to the directory filtered to it in the vendor's state), the verified chip with its month, region, specialty, service area and price band, the description, event types, and a "Get in touch" card: website and Instagram always, WhatsApp (`wa.me`) and phone only when `showPhonePublicly` is on; outbound links are `noopener nofollow ugc` in a new tab. Until T-811 adds the inquiry form, a vendor with nothing public to show gets a line saying inquiries through Attendly are coming soon. The owner and operators see any status behind a "Preview, not published" banner that says why (a ban on a live page included), marked `noindex`; everyone else gets a 404. `opengraph-image.tsx` draws only listed vendors (link previews have no session). The profile editor's publish card links to the page as "Preview your page" before it's live.
 
 Gallery, description, categories and event types, region and service area, price band, verified mark with the verification date, links (website, Instagram), WhatsApp and phone when `showPhonePublicly` is on, and a Contact button that opens the inquiry form (T-811). Anything but PUBLISHED is a 404 to everyone but its owner and operators, who see a "Preview, not published" banner.
 
