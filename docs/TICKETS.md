@@ -1155,7 +1155,9 @@ Guests confirm or decline before the event from their ticket page (`PATCH /api/r
 
 ### T-1004 · Automated DB backups + restore runbook · S
 
-### T-1005 · Privacy policy + terms pages · S
+### ✅ T-1005 · Privacy policy + terms pages · S
+
+Pulled forward for Phase 8 (see its order). `/privacy` and `/terms`, written from what the app actually collects (accounts, sessions, events, guests, door helpers; Resend and Google as the only outside services; no analytics or tracking cookies). The operator's name, contact email, governing law and each document's version live in `src/lib/legal.ts`; both pages say they're a draft while those are placeholders. Linked from the landing footer, sign-up ("By signing up you agree…") and the event page footer. T-813 adds the vendor section to the terms; T-806 adds verification documents to the policy.
 
 ### T-1006 · Account deletion (cascades events/invitations) · S
 

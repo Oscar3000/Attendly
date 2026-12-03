@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { toAuthFormErrors, type AuthFormErrors } from "@/lib/auth-errors";
@@ -89,6 +90,17 @@ export function SignupForm({
         />
         <FormError message={errors.form} />
         <SubmitButton loading={loading}>Sign up</SubmitButton>
+        <p className="mt-3 text-sm text-slate">
+          By signing up you agree to the{" "}
+          <Link href="/terms" className="underline">
+            terms
+          </Link>{" "}
+          and{" "}
+          <Link href="/privacy" className="underline">
+            privacy policy
+          </Link>
+          .
+        </p>
       </form>
     </AuthCard>
   );
