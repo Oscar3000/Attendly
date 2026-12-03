@@ -950,7 +950,9 @@ Attendly so far serves hosts and their guests. This phase adds the third party a
 
 **Order:** Two prerequisites come first: the Phase 7 foundation (T-701 to T-703), and T-1005 (privacy policy and terms), pulled forward from Phase 10 because T-803 asks vendors to accept the terms and T-806 collects identity documents, which needs a published privacy policy. Then T-801 → T-802 → T-803, and T-804 to T-813 in any order their dependencies allow. T-814 (paid placement) waits for Phase 11. T-815 to T-818 are follow-ups once the directory has real vendors.
 
-### T-801 · Decide the vendor data model · decision doc
+### ✅ T-801 · Decide the vendor data model · decision doc
+
+Decided in `docs/decisions/vendors.md`: the category enum with labels and URL values (no placements in `OTHER`), a supported-country table (Nigeria only at launch) with regions as ISO 3166-2 codes, document rules per country and business kind (no ID numbers stored), documents deleted 30 days after a decision, and a price band relative to the category. Retention and the sole-trader documents are defaults until the compliance adviser confirms them.
 
 A short doc (`docs/decisions/vendors.md`) that settles:
 
@@ -964,10 +966,11 @@ A short doc (`docs/decisions/vendors.md`) that settles:
 
 Additive migration, no code paths change yet.
 
-- `VendorProfile` (`vendor_profiles`): id (cuid), userId → User (unique, cascade delete), slug (unique), businessName, businessKind (REGISTERED | SOLE_TRADER), registrationNumber?, category (enum, primary), secondaryCategories (enum array), specialty?, description (text), country (ISO code), region?, serviceArea?, currency (ISO code, from the country), priceBand?, eventTypes (`EventType[]`, which event types they serve), phone?, whatsapp?, website?, instagram?, contactEmail? (shown to the vendor only; inquiries relay through Attendly), showPhonePublicly (boolean), status (DRAFT | PENDING_REVIEW | VERIFIED | PUBLISHED | REJECTED | SUSPENDED), verifiedAt?, verifiedByUserId? → User (set null), publishedAt?, createdAt, updatedAt. Index on `(status, category)` and `(status, country)`.
+- `VendorProfile` (`vendor_profiles`): id (cuid), userId → User (unique, cascade delete), slug (unique), businessName, businessKind (REGISTERED | SOLE_TRADER), registrationNumber? (normalised, `RC1234567`), category (enum, primary), secondaryCategories (enum array), specialty?, description (text), country (ISO code), region (ISO 3166-2 code), serviceArea?, currency (ISO code, from the country), priceBand?, eventTypes (`EventType[]`, which event types they serve), phone?, whatsapp?, website?, instagram?, contactEmail? (shown to the vendor only; inquiries relay through Attendly), showPhonePublicly (boolean), status (DRAFT | PENDING_REVIEW | VERIFIED | PUBLISHED | REJECTED | SUSPENDED), verifiedAt?, verifiedByUserId? → User (set null), publishedAt?, createdAt, updatedAt. Index on `(status, category)` and `(status, country)`.
 - `VendorDocument` (`vendor_documents`): id (uuid), vendorId → VendorProfile (cascade), kind (CAC_CERTIFICATE | GOVERNMENT_ID | SELFIE | OTHER), bytes, contentType, reviewedAt?, reviewNote?, createdAt. Private: read only by the owner and operators through an authenticated route, never by `/uploads/[file]`. Images are re-encoded like covers; PDFs are kept as uploaded under a size limit.
 - `VendorImage` (`vendor_images`): mirrors `EventImage` (uuid, vendorId → VendorProfile cascade, bytes WebP, contentType, position, createdAt). The first image by position is the cover. Served by the existing `/uploads/[file]` route; extend `image.repo.ts` to look up both tables, or add a `vendor-image.repo.ts` and a second lookup.
 - `VendorPlacement` (`vendor_placements`): id, vendorId → VendorProfile (cascade), category (enum, the tab it appears in), startsAt, endsAt (a calendar month in v1), source (MANUAL | PAID), paymentRef?, amountPaid?, currency?, createdByUserId? → User (set null), createdAt. Index on `(category, startsAt, endsAt)`. "On the homepage now" is `startsAt <= now < endsAt` and the profile is PUBLISHED.
+- `src/lib/vendor-categories.ts` (labels and URL values) and `src/lib/vendor-countries.ts` (currency, regions and document rules; Nigeria only), per T-801.
 - Repository: `vendor.repo.ts` with create, update, `getBySlug` (published only unless the caller owns it or is an operator), `getByUserId`, `list(filters, page)`, and `listPlacedNow(category?)`.
 - `User` gains `vendorProfile VendorProfile?`, and the account deletion ticket (T-1006) must note that a cascade removes the listing, images, documents, placements and inquiries.
 - **Depends on:** T-801
@@ -1004,7 +1007,7 @@ Up to 12 images per profile through the existing `sharp` → WebP path in `src/s
 - Vendor side, `/dashboard/vendor/verification`: shows which documents the country and business kind require (from T-801's table), uploads them (POST `/api/vendor/documents`, images and PDFs, size-limited, virus scanning noted as a follow-up), and a "Submit for review" button that moves the profile to PENDING_REVIEW and emails the operators. Documents are viewable by the owner at `/api/vendor/documents/[id]` only.
 - Operator side, `/dashboard/operator/verifications`: the queue of PENDING_REVIEW profiles, oldest first, with the profile summary and documents inline (`/api/operator/vendors/[id]/documents/[docId]`). Approve sets VERIFIED, `verifiedAt` and `verifiedByUserId`; reject sets REJECTED with a reason the vendor sees and can fix before resubmitting. Both email the vendor.
 - Every approval and rejection goes through `recordOperatorAction()` (T-702), with the `admin` permission.
-- Retention: a scheduled job (or a documented manual step until T-904's job runner exists) deletes documents N days after approval, per T-801's decision.
+- Retention: a scheduled job (or a documented manual step until T-904's job runner exists) deletes documents 30 days after approval or rejection, per T-801's decision. The privacy policy gains a "Vendors" section on the documents and their retention.
 - **Depends on:** T-702, T-804
 - **Files:** ~14, split into vendor side and operator side if it grows
 
@@ -1108,7 +1111,7 @@ An owner invites staff by email to manage the same vendor profile, calendar and 
 
 **Open questions for the owner** (none block T-801 to T-803):
 
-1. Which documents does the compliance adviser want for sole traders without a CAC registration, and how long may Attendly keep documents after approval? T-801 needs the answer.
+1. Which documents does the compliance adviser want for sole traders without a CAC registration, and how long may Attendly keep documents after approval? T-801 set defaults (ID plus a selfie holding it; 30 days); the adviser confirms them before T-806 ships.
 2. How much does a month in a category cost in NGN, and is it the same for every category? T-814 reads it from config, so it can change later.
 3. Do outside reviews need anything beyond a verified email (for example, an account older than a day), or is operator hiding plus the new-accounts flag enough to start?
 4. Does a host attaching a vendor to their event imply the vendor can see the public event page link? Harmless (it's public already), but worth deciding.
