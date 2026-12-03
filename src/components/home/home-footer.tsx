@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Event } from "@/server/repositories/event.repo";
 
 export default function HomeFooter({ event }: { event: Event }) {
@@ -29,7 +30,12 @@ export default function HomeFooter({ event }: { event: Event }) {
         >
           {event.hostNames ?? event.title} · {date}
         </p>
-        <p className="text-[13px]">Powered by Attendly</p>
+        <p className="text-[13px]">
+          Powered by Attendly ·{" "}
+          <Link href="/privacy" className="inline-flex min-h-11 items-center underline">
+            Privacy
+          </Link>
+        </p>
       </div>
     </footer>
   );

@@ -62,6 +62,7 @@ src/
     staff-invite/[token]/     # Accept a staff invite (T-704): sign up or log in with the invited email (`?next=` brings them back), then accept
     e/[slug]/i/[token]/       # A guest's ticket (T-502): the token is the credential; read-only, QR code to show at the entrance; calendar.ics/ for Add to calendar (T-510)
     error.tsx, not-found.tsx  # Error pages; a 404 reads the same for a missing event and someone else's
+    privacy/, terms/          # Privacy policy and terms (T-1005), static; facts and versions in src/lib/legal.ts, shell in components/legal/
     login/                    # Email + password login
     signup/                   # Account sign-up (sends a verification email)
     forgot-password/          # Request a password reset email
@@ -75,11 +76,13 @@ src/
     check-in/                 # Door check-in: QrCamera, CheckInFlow (scan, how many) and the full-screen CheckInResult; wording in src/lib/check-in.ts
     events/                   # The event form's values and validation
     home/                     # The public event page: hero, countdown, details cards, colour swatches
+    legal/                    # LegalPage: the privacy policy and terms' shell (contents list, linkable sections, draft notice)
     landing/                  # The product landing page at / (sign-up CTA, or "Your events" when signed in)
   lib/
     types.ts                  # TypeScript interfaces
     operator-roles.ts         # Staff roles (owner, admin, support) and their permissions; shared by server and auth client
     utils.ts                  # Formatting, QR generation, status helpers
+    legal.ts                  # The operator's name, contact email, governing law and the privacy/terms versions (bump on a change of meaning)
     invitation-image.ts       # The downloadable/shareable invitation image (canvas), from the event's details
   server/                     # Server-only code (`import 'server-only'`)
     db/client.ts              # Prisma client singleton

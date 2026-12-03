@@ -76,7 +76,13 @@ export function LandingSections({ signedIn }: { signedIn: boolean }) {
       <footer className="px-6 pb-10">
         <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 text-[15px] text-slate">
           <p>© {new Date().getFullYear()} Attendly</p>
-          <nav aria-label="Footer" className="flex gap-2">
+          <nav aria-label="Footer" className="flex flex-wrap gap-2">
+            <Link href="/privacy" className="inline-flex min-h-11 items-center px-2">
+              Privacy
+            </Link>
+            <Link href="/terms" className="inline-flex min-h-11 items-center px-2">
+              Terms
+            </Link>
             {signedIn ? (
               <Link href="/dashboard" className="inline-flex min-h-11 items-center px-2">
                 Your events
