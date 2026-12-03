@@ -150,19 +150,17 @@ export async function publishVendor(
     throw new ConflictError("Your business needs to be verified before your page can go live");
   }
 
-  const gaps = publishGaps(profile, await vendorRepo.countImages(profile.id));
-  if (gaps.length > 0) {
-    throw new BadRequestError("Your profile isn't ready to publish", {
-      gaps,
-      missing: gaps.map((gap) => PUBLISH_REQUIREMENTS[gap]),
-    });
-  }
-
-  const updated = await vendorRepo.update(
-    profile.id,
-    { status: "PUBLISHED", publishedAt: now },
-    { status: "VERIFIED" },
-  );
+  // Checked under the profile's lock, so a photo deleted meanwhile (T-805) can't slip past
+  const updated = await vendorRepo.publish(profile.id, now, (current, imageCount) => {
+    if (current.status !== "VERIFIED") throw new ConflictError(CHANGED_MEANWHILE);
+    const gaps = publishGaps(current, imageCount);
+    if (gaps.length > 0) {
+      throw new BadRequestError("Your profile isn't ready to publish", {
+        gaps,
+        missing: gaps.map((gap) => PUBLISH_REQUIREMENTS[gap]),
+      });
+    }
+  });
   if (!updated) throw new ConflictError(CHANGED_MEANWHILE);
   return updated;
 }

@@ -1001,7 +1001,9 @@ Additive migration, no code paths change yet.
 - **Depends on:** T-803
 - **Files:** ~10
 
-### T-805 · Vendor gallery uploads · S
+### ✅ T-805 · Vendor gallery uploads · S
+
+- **As built:** a Photos card at the top of `/dashboard/vendor/profile`, saved straight away like an event cover. `POST /api/vendor/images` (multipart `file`, added last), `PATCH /api/vendor/images` (`{ ids }`, the whole gallery in its new order; the first is the cover, and "Make cover" moves a photo first) and `DELETE /api/vendor/images/[id]`; each answers with the gallery. Limits: 12 photos and 24 MB of re-encoded bytes per profile (`MAX_VENDOR_IMAGES`, `MAX_GALLERY_BYTES` in `src/lib/vendor-profile.ts`). `vendorImageRepo` locks the profile row for every write, so concurrent uploads can't pass the limits together; publishing (T-804) now takes the same lock, so deleting the last photo can't race it. A published profile can't delete its last photo (409). The cover's upload helpers moved to `src/server/uploads/images.ts`, shared by both. Photos are served by `/uploads` like covers, so a draft's photo is reachable by anyone who has its (random) URL. Photos have no captions: T-808 writes alt text from the business name.
 
 Up to 12 images per profile through the existing `sharp` → WebP path in `src/server/uploads/`. Reorder (position), delete, pick the cover. POST / DELETE / PATCH under `/api/vendor/images`. Reuse the cover-image size limits; a profile gallery stays under a fixed total so the Postgres-stored bytes don't grow unbounded.
 
