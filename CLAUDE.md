@@ -81,12 +81,14 @@ src/
   lib/
     types.ts                  # TypeScript interfaces
     operator-roles.ts         # Staff roles (owner, admin, support) and their permissions; shared by server and auth client
+    vendor-categories.ts      # Vendor categories (label, URL value) and price bands (T-801)
+    vendor-countries.ts       # Countries open to vendors: currency, regions (ISO 3166-2), required documents; registration number and phone normalising
     utils.ts                  # Formatting, QR generation, status helpers
     legal.ts                  # The operator's name, contact email, governing law and the privacy/terms versions (bump on a change of meaning)
     invitation-image.ts       # The downloadable/shareable invitation image (canvas), from the event's details
   server/                     # Server-only code (`import 'server-only'`)
     db/client.ts              # Prisma client singleton
-    repositories/             # invitation.repo.ts, event.repo.ts, metrics.repo.ts, image.repo.ts, check-in.repo.ts, door-link.repo.ts, operator-user.repo.ts, operator-audit.repo.ts, staff.repo.ts, platform-metrics.repo.ts (all Prisma queries)
+    repositories/             # invitation.repo.ts, event.repo.ts, metrics.repo.ts, image.repo.ts, check-in.repo.ts, door-link.repo.ts, operator-user.repo.ts, operator-audit.repo.ts, staff.repo.ts, platform-metrics.repo.ts, vendor.repo.ts (all Prisma queries)
     operator/audit.ts         # recordOperatorAction(): the only writer of the operator audit trail
     operator/user-access.ts   # userAccess() (what an operator may do to an account) and getImpersonation()
     operator/staff-emails.ts  # Staff change emails: the person whose role changed and the owner who changed it
@@ -110,6 +112,8 @@ src/middleware.ts              # Account route protection (session cookie presen
 - `OperatorAction` (`operator_actions`): id (cuid), operatorId? → User (set null: the row outlives the account), role (at the time), targetType (USER|VENDOR|PLACEMENT|REVIEW|REPORT|STAFF), targetId, action (e.g. `user.ban`), note?, metadata (Json), createdAt. The operator audit trail (T-702); never deleted
 - `StaffInvite` (`staff_invites`): id (cuid), email (lowercased), role, tokenHash (SHA-256 of the token in `/staff-invite/<token>`, shown once), invitedById? → User (set null), createdAt, expiresAt (7 days), acceptedAt?, revokedAt?. An owner's invite for an email with no account (T-704); a new invite for the same email revokes the old one
 - `EventImage` (`event_images`): id (uuid), eventId → Event (cascade delete), bytes (re-encoded WebP), contentType, createdAt. Uploaded covers, served at `/uploads/<id>.webp`
+- `VendorProfile` (`vendor_profiles`, Phase 8, decided in `docs/decisions/vendors.md`): id (cuid), userId → User (unique, cascade delete), slug (unique, `/vendors/<slug>`), businessName, businessKind (REGISTERED|SOLE_TRADER), registrationNumber? (normalised, `RC1234567`), category + secondaryCategories (`VendorCategory`, at most two, never the primary), specialty?, description, country (ISO, from `vendor-countries.ts`), region (ISO 3166-2), serviceArea?, currency (from the country), priceBand? (1–4), eventTypes, phone?/whatsapp? (E.164), website?, instagram?, contactEmail? (never public), showPhonePublicly, status (DRAFT|PENDING_REVIEW|VERIFIED|PUBLISHED|REJECTED|SUSPENDED), verifiedAt?, verifiedByUserId? → User (set null), publishedAt?, createdAt, updatedAt. Public only when PUBLISHED and the owner isn't banned (`publicVendorWhere()` in `vendor.repo.ts`)
+- `VendorImage` (`vendor_images`): like `EventImage` plus position (lowest is the cover); served by `/uploads` too. `VendorDocument` (`vendor_documents`): verification documents (kind, bytes, contentType, reviewedAt?, reviewNote?), private, never served by `/uploads`. `VendorPlacement` (`vendor_placements`): vendorId, category (never OTHER), startsAt, endsAt, source (MANUAL|PAID), paymentRef?, amountPaid? (minor units), currency?, createdByUserId? → User (set null). All cascade with the profile; CHECK constraints in the migration guard price band, secondary categories and placements
 - Better Auth tables: `users`, `sessions`, `accounts`, `verifications` (create users through Better Auth, never with Prisma directly). The admin plugin adds `role` ("user", or a staff role; null on older accounts means "user"), `banned`, `banReason`, `banExpires` to `users` and `impersonatedBy` to `sessions`
 
 ## Auth Flow

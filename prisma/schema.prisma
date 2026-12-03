@@ -41,27 +41,33 @@ enum RsvpStatus {
 }
 
 model User {
-  id              String           @id
-  name            String
-  email           String
-  emailVerified   Boolean          @default(false)
-  image           String?
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
+  id                String            @id
+  name              String
+  email             String
+  emailVerified     Boolean           @default(false)
+  image             String?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
   // Better Auth admin plugin (T-701): "user" for every account, or a staff role (owner,
   // admin, support) from src/lib/operator-roles.ts. Null on accounts made before T-701 = "user"
-  role            String?
-  banned          Boolean?         @default(false)
-  banReason       String?
-  banExpires      DateTime?
-  sessions        Session[]
-  accounts        Account[]
-  events          Event[]
-  checkIns        CheckIn[]
+  role              String?
+  banned            Boolean?          @default(false)
+  banReason         String?
+  banExpires        DateTime?
+  sessions          Session[]
+  accounts          Account[]
+  events            Event[]
+  checkIns          CheckIn[]
   // Audit rows this account wrote as an operator (T-702); they outlive the account
-  operatorActions OperatorAction[]
+  operatorActions   OperatorAction[]
   // Staff invites this account sent as an owner (T-704)
-  staffInvites    StaffInvite[]
+  staffInvites      StaffInvite[]
+  // The account's vendor listing (Phase 8), at most one. Deleting the account deletes it with its
+  // images, documents and placements
+  vendorProfile     VendorProfile?    @relation("VendorOwner")
+  // Listings this account approved as an operator (T-806), and placements it created (T-809)
+  verifiedVendors   VendorProfile[]   @relation("VendorVerifier")
+  createdPlacements VendorPlacement[]
 
   @@unique([email])
   @@map("users")
@@ -279,4 +285,177 @@ model StaffInvite {
 
   @@index([email])
   @@map("staff_invites")
+}
+
+// What a vendor does (T-801): labels and URL values in src/lib/vendor-categories.ts. Add values,
+// never rename or remove them
+enum VendorCategory {
+  PHOTOGRAPHY
+  VIDEOGRAPHY
+  CATERING
+  VENUE
+  DJ_MUSIC
+  LIVE_BAND
+  PLANNING
+  DECOR_FLORALS
+  CAKE_DESSERTS
+  MAKEUP_HAIR
+  ATTIRE_TAILORING
+  ASO_EBI_FABRICS
+  TRANSPORT
+  MC_HOST
+  RENTALS
+  SECURITY_USHERS
+  OTHER
+
+  @@map("vendor_category")
+}
+
+// Decides which verification documents are required (T-801, src/lib/vendor-countries.ts)
+enum VendorBusinessKind {
+  REGISTERED
+  SOLE_TRADER
+
+  @@map("vendor_business_kind")
+}
+
+// A listing's lifecycle; the transitions are in docs/decisions/vendors.md. Only PUBLISHED is
+// public, and only while the owner's account isn't banned
+enum VendorStatus {
+  DRAFT
+  PENDING_REVIEW
+  VERIFIED
+  PUBLISHED
+  REJECTED
+  SUSPENDED
+
+  @@map("vendor_status")
+}
+
+enum VendorDocumentKind {
+  CAC_CERTIFICATE
+  GOVERNMENT_ID
+  SELFIE
+  OTHER
+
+  @@map("vendor_document_kind")
+}
+
+// MANUAL: an operator granted it (T-809); PAID: a payment created it (T-814)
+enum VendorPlacementSource {
+  MANUAL
+  PAID
+
+  @@map("vendor_placement_source")
+}
+
+// A vendor's listing (Phase 8, decided in docs/decisions/vendors.md). One per account
+model VendorProfile {
+  id                  String             @id @default(cuid())
+  userId              String             @unique
+  user                User               @relation("VendorOwner", fields: [userId], references: [id], onDelete: Cascade)
+  // Public URL segment, /vendors/[slug]; its own namespace, separate from events
+  slug                String             @unique
+  businessName        String
+  businessKind        VendorBusinessKind
+  // REGISTERED only: normalised, e.g. RC1234567 (normalizeRegistrationNumber())
+  registrationNumber  String?
+  // The primary category, where placements are usually sold; up to two secondary ones
+  // (a CHECK constraint), never repeating the primary
+  category            VendorCategory
+  secondaryCategories VendorCategory[]   @default([])
+  // Free text for the long tail, e.g. "Small-chops"
+  specialty           String?
+  description         String             @default("")
+  // ISO 3166-1 alpha-2, a supported country in src/lib/vendor-countries.ts
+  country             String
+  // ISO 3166-2 code from that country's list, e.g. NG-LA
+  region              String
+  // Free text, e.g. "Lagos, Ogun and destination weddings"
+  serviceArea         String?
+  // ISO 4217, from the country
+  currency            String
+  // 1-4 (a CHECK constraint), relative to the category: Budget, Mid-range, Premium, Luxury
+  priceBand           Int?
+  // Which event types they serve
+  eventTypes          EventType[]        @default([])
+  // E.164, e.g. +2348012345678
+  phone               String?
+  whatsapp            String?
+  website             String?
+  // Handle without @
+  instagram           String?
+  // Where inquiries go (the account email when empty); never shown publicly
+  contactEmail        String?
+  showPhonePublicly   Boolean            @default(false)
+  status              VendorStatus       @default(DRAFT)
+  verifiedAt          DateTime?
+  verifiedByUserId    String?
+  verifiedBy          User?              @relation("VendorVerifier", fields: [verifiedByUserId], references: [id], onDelete: SetNull)
+  publishedAt         DateTime?
+  images              VendorImage[]
+  documents           VendorDocument[]
+  placements          VendorPlacement[]
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  @@index([status, category])
+  @@index([status, country])
+  @@map("vendor_profiles")
+}
+
+// Verification documents (T-806). Private: never served by /uploads, only to the owner and
+// operators through authenticated routes, and deleted after review (docs/decisions/vendors.md)
+model VendorDocument {
+  id          String             @id @default(uuid())
+  vendorId    String
+  vendor      VendorProfile      @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  kind        VendorDocumentKind
+  // Images re-encoded (no metadata); PDFs as uploaded
+  bytes       Bytes
+  contentType String
+  reviewedAt  DateTime?
+  reviewNote  String?
+  createdAt   DateTime           @default(now())
+
+  @@index([vendorId])
+  @@map("vendor_documents")
+}
+
+// A vendor's gallery (T-805), like EventImage: served at /uploads/<id>.webp. The lowest
+// position is the cover
+model VendorImage {
+  id          String        @id @default(uuid())
+  vendorId    String
+  vendor      VendorProfile @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  bytes       Bytes
+  contentType String
+  position    Int           @default(0)
+  createdAt   DateTime      @default(now())
+
+  @@index([vendorId, position])
+  @@map("vendor_images")
+}
+
+// A vendor shown in a homepage category tab (T-809) for [startsAt, endsAt), a calendar month in
+// v1. Never in OTHER (a CHECK constraint). Money is minor units + ISO currency
+model VendorPlacement {
+  id              String                @id @default(cuid())
+  vendorId        String
+  vendor          VendorProfile         @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  category        VendorCategory
+  startsAt        DateTime
+  endsAt          DateTime
+  source          VendorPlacementSource
+  // PAID only: the payment provider's reference and what was paid
+  paymentRef      String?
+  amountPaid      Int?
+  currency        String?
+  createdByUserId String?
+  createdBy       User?                 @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime              @default(now())
+
+  @@index([category, startsAt, endsAt])
+  @@index([vendorId])
+  @@map("vendor_placements")
 }
