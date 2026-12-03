@@ -167,7 +167,7 @@ describe("filtering", () => {
 });
 
 describe("auditTargetHref", () => {
-  it("opens accounts, and the Staff page for invites", () => {
+  it("opens accounts, the Staff page for invites, and the Placements page", () => {
     expect(auditTargetHref({ targetType: "USER", targetId: "u1", action: "user.ban" })).toBe(
       "/dashboard/operator/users/u1",
     );
@@ -177,8 +177,12 @@ describe("auditTargetHref", () => {
     expect(auditTargetHref({ targetType: "STAFF", targetId: "i1", action: "staff.invite" })).toBe(
       "/dashboard/operator/staff",
     );
+    // Placements open their page (T-809), where they're listed by month
     expect(
-      auditTargetHref({ targetType: "PLACEMENT", targetId: "p1", action: "placement.grant" }),
+      auditTargetHref({ targetType: "PLACEMENT", targetId: "p1", action: "placement.create" }),
+    ).toBe("/dashboard/operator/placements");
+    expect(
+      auditTargetHref({ targetType: "REPORT", targetId: "r1", action: "report.resolve" }),
     ).toBeNull();
   });
 });

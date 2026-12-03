@@ -2,6 +2,7 @@ import Link from "next/link";
 import { buttonClasses } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { HowItWorks } from "./how-it-works";
+import { LandingVendors, type LandingVendorsData } from "./landing-vendors";
 
 // Only what the product does today; keep in step with the app as features ship
 const FEATURES = [
@@ -25,9 +26,19 @@ const FEATURES = [
 ];
 
 /**
- * Landing page below the hero: features, how it works, a closing call to action and the footer
+ * Landing page below the hero: features, how it works, vendors, a closing call to action and
+ * the footer
  */
-export function LandingSections({ signedIn, vendor }: { signedIn: boolean; vendor: boolean }) {
+export function LandingSections({
+  signedIn,
+  vendor,
+  vendors,
+}: {
+  signedIn: boolean;
+  vendor: boolean;
+  // The vendor section (T-809), between How it works and the closing call to action
+  vendors: LandingVendorsData;
+}) {
   return (
     <>
       <section className="px-6 py-24">
@@ -53,6 +64,8 @@ export function LandingSections({ signedIn, vendor }: { signedIn: boolean; vendo
       </section>
 
       <HowItWorks />
+
+      <LandingVendors {...vendors} />
 
       <section className="px-6 pb-24">
         <div className="mx-auto flex max-w-[1200px] flex-wrap items-end justify-between gap-8 rounded-[32px] bg-ember px-[clamp(1.5rem,5vw,4rem)] py-[clamp(2.5rem,7vw,5.5rem)]">

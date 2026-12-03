@@ -17,7 +17,7 @@ export function PendingButton({
   variant,
 }: {
   children: string;
-  variant: "secondary" | "danger" | "outline";
+  variant: "secondary" | "danger" | "outline" | "light";
 }) {
   const { pending } = useFormStatus();
   return (
