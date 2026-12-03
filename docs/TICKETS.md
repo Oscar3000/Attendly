@@ -962,7 +962,9 @@ A short doc (`docs/decisions/vendors.md`) that settles:
 - **Pricing display.** Optional price band (1–4) in the profile's currency, or a `priceFrom` amount. Recommendation: the band, since exact prices go stale and vendors dislike publishing them.
 - **Files:** 1
 
-### T-802 · Vendor schema: profile, images, documents, placements · M
+### ✅ T-802 · Vendor schema: profile, images, documents, placements · M
+
+- **As built:** migration `20261203120000_add_vendors` with CHECK constraints for the price band (1–4), secondary categories (at most two, never the primary) and placements (never `OTHER`, ends after it starts). `description` defaults to `""` so a draft needs none. `vendorRepo` has `create` (currency from the country; P2002 for a second profile or a taken slug), `findById`, `getByUserId`, `getBySlug(slug, viewer?)`, `update`, `list(filters, page)` (cards without private fields; placed vendors first when filtering by category) and `listPlacedNow(category?)`. `publicVendorWhere()` is the one definition of "listed": PUBLISHED and the owner not banned (an expired ban counts as lifted). `imageRepo.findById` serves vendor images through `/uploads`.
 
 Additive migration, no code paths change yet.
 
@@ -1163,6 +1165,8 @@ Guests confirm or decline before the event from their ticket page (`PATCH /api/r
 Pulled forward for Phase 8 (see its order). `/privacy` and `/terms`, written from what the app actually collects (accounts, sessions, events, guests, door helpers; Resend and Google as the only outside services; no analytics or tracking cookies). The operator's name, contact email, governing law and each document's version live in `src/lib/legal.ts`; both pages say they're a draft while those are placeholders. Linked from the landing footer, sign-up ("By signing up you agree…") and the event page footer. T-813 adds the vendor section to the terms; T-806 adds verification documents to the policy.
 
 ### T-1006 · Account deletion (cascades events/invitations) · S
+
+Deleting an account also removes its vendor listing by cascade (T-802): the profile, gallery images, verification documents and placements, and inquiries once T-811 adds them. Say so in the confirmation step for accounts with a vendor profile. Audit rows and listings the account verified as an operator stay (set null).
 
 ### T-1007 · Guest data deletion on request / event auto-purge after N months · M
 

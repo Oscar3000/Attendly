@@ -1,6 +1,7 @@
 /**
  * Image repository (T-406)
- * Event images live in the database; an event's cover is the image its coverImageUrl points at.
+ * Event images (and vendor gallery images, T-802) live in the database; an event's cover is the
+ * image its coverImageUrl points at.
  * Ownership checks live in the callers
  */
 import "server-only";
@@ -54,11 +55,13 @@ export const imageRepo = {
     }
   },
 
+  // An event image or a vendor gallery image (T-802): both are public and served by /uploads.
+  // Never a vendor document, which is private
   async findById(id: string): Promise<{ bytes: Buffer; contentType: string } | undefined> {
-    const image = await prisma.eventImage.findUnique({
-      where: { id },
-      select: { bytes: true, contentType: true },
-    });
+    const select = { bytes: true, contentType: true } as const;
+    const image =
+      (await prisma.eventImage.findUnique({ where: { id }, select })) ??
+      (await prisma.vendorImage.findUnique({ where: { id }, select }));
     return image ?? undefined;
   },
 };
