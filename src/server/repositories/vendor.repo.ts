@@ -84,6 +84,8 @@ export interface VendorCard {
   currency: string;
   priceBand: number | null;
   verifiedAt: Date | null;
+  // The description's first sentence or so (excerptOf())
+  excerpt: string;
   // The first gallery image, served at /uploads/<id>.webp; null without one
   coverImageId: string | null;
   // In an active placement for the filtered category (T-807's "Sponsored" label)
@@ -114,13 +116,26 @@ const cardSelect = {
   currency: true,
   priceBand: true,
   verifiedAt: true,
+  description: true,
   images: { select: { id: true }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], take: 1 },
 } satisfies Prisma.VendorProfileSelect;
 
+const EXCERPT_LENGTH = 140;
+
+// The description's start for a card: whole words, an ellipsis when cut
+export function excerptOf(description: string, length = EXCERPT_LENGTH): string {
+  const text = description.replace(/\s+/g, " ").trim();
+  if (text.length <= length) return text;
+  const cut = text.slice(0, length + 1);
+  const lastSpace = cut.lastIndexOf(" ");
+  return `${(lastSpace > length / 2 ? cut.slice(0, lastSpace) : text.slice(0, length)).replace(/[\s,;:.!?-]+$/, "")}…`;
+}
+
 type CardRow = Prisma.VendorProfileGetPayload<{ select: typeof cardSelect }>;
 
-const toCard = ({ images, ...row }: CardRow, sponsored = false): VendorCard => ({
+const toCard = ({ images, description, ...row }: CardRow, sponsored = false): VendorCard => ({
   ...row,
+  excerpt: excerptOf(description),
   coverImageId: images[0]?.id ?? null,
   sponsored,
 });
@@ -279,6 +294,15 @@ export const vendorRepo = {
         where: { id },
         data: { status: "PUBLISHED", publishedAt: now },
       });
+    });
+  },
+
+  // Every publicly listed profile's address, for the sitemap (T-807)
+  async listPublicSlugs(now = new Date()): Promise<{ slug: string; updatedAt: Date }[]> {
+    return prisma.vendorProfile.findMany({
+      where: publicVendorWhere(now),
+      select: { slug: true, updatedAt: true },
+      orderBy: { publishedAt: "desc" },
     });
   },
 
