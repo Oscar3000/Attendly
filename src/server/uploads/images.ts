@@ -23,8 +23,12 @@ export const imageUrl = (id: string) => `/uploads/${id}.webp`;
 
 export class InvalidImageError extends Error {}
 
-// Check and re-encode an upload; throws InvalidImageError with a message for the uploader
-export async function reencodeImage(file: Blob): Promise<Buffer> {
+// Check and re-encode an upload; throws InvalidImageError with a message for the uploader.
+// Documents (T-806) keep more detail than photos: `maxWidth` 3000, `quality` 90
+export async function reencodeImage(
+  file: Blob,
+  { maxWidth = MAX_WIDTH, quality = 82 }: { maxWidth?: number; quality?: number } = {},
+): Promise<Buffer> {
   if (file.size === 0) throw new InvalidImageError("Choose an image to upload");
   if (file.size > MAX_UPLOAD_BYTES) throw new InvalidImageError("Images must be 5 MB or smaller");
 
@@ -36,8 +40,8 @@ export async function reencodeImage(file: Blob): Promise<Buffer> {
     if (!format || !ACCEPTED_FORMATS.has(format)) throw new InvalidImageError();
     return await image
       .rotate() // apply the camera's orientation before the EXIF data is dropped
-      .resize({ width: MAX_WIDTH, withoutEnlargement: true })
-      .webp({ quality: 82 })
+      .resize({ width: maxWidth, withoutEnlargement: true })
+      .webp({ quality })
       .toBuffer();
   } catch {
     throw new InvalidImageError("Upload a JPEG, PNG or WebP image");

@@ -13,7 +13,7 @@ export const LEGAL = {
   // Whose courts and laws govern the terms
   governingLaw: "[the Federal Republic of Nigeria]",
   // ISO dates; shown as "Last updated"
-  privacyVersion: "2026-12-03",
+  privacyVersion: "2026-12-04",
   termsVersion: "2026-12-03",
 } as const;
 

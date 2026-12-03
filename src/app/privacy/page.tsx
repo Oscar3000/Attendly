@@ -12,7 +12,7 @@ const email = <a href={`mailto:${LEGAL.contactEmail}`}>{LEGAL.contactEmail}</a>;
 
 /**
  * The privacy policy (T-1005). It describes what the code actually does: keep it in step when a
- * feature starts collecting something new (vendor documents in T-806 add a section here)
+ * feature starts collecting something new (vendor documents added the Vendors section, T-806)
  */
 const sections: LegalSection[] = [
   {
@@ -55,6 +55,10 @@ const sections: LegalSection[] = [
         <li>
           <strong>Door helpers:</strong> the name you give each helper&apos;s check-in link, and
           which guests it admitted.
+        </li>
+        <li>
+          <strong>Vendors:</strong> if you list a business, its profile, photos and contact details,
+          and the documents you upload to verify it. See <a href="#vendors">Vendors</a>.
         </li>
       </ul>
     ),
@@ -102,6 +106,34 @@ const sections: LegalSection[] = [
           invitation. Event pages are public to anyone with their link but are hidden from search
           engines. If you&apos;re a guest and want your details changed or removed, ask the host, or
           write to us at {email} and we&apos;ll pass it on.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "vendors",
+    title: "Vendors",
+    body: (
+      <>
+        <p>
+          If you list a business in the vendor directory, your profile, photos, and the contact
+          details you choose to show are public, and search engines can find them. The email you
+          give for inquiries is never shown.
+        </p>
+        <p>
+          Before a listing goes live, we verify the business. Depending on how it&apos;s set up, we
+          ask for a business registration certificate and number, or a government ID and a photo of
+          you holding it. We use these documents only to check that the business is real and belongs
+          to you. Only Attendly&apos;s verification team can see them; they&apos;re never shown on
+          your page or shared with hosts. We don&apos;t record the number on your ID. We re-encode
+          photos of documents, which removes embedded data such as location.
+        </p>
+        <p>
+          We delete the documents 30 days after we approve or reject the business (time to answer a
+          question or a report about the listing), and at once if you delete them before we review
+          them or delete your account. What we keep is the decision: when the business was verified,
+          by which staff member, which kinds of document were checked and, for a registered
+          business, its registration number.
         </p>
       </>
     ),
@@ -156,6 +188,10 @@ const sections: LegalSection[] = [
         <li>Your account, events and guests: until you or the host delete them.</li>
         <li>Sign-in sessions: they stop working after 7 days without use, and when you log out.</li>
         <li>Door helper links: they stop working a day after the event.</li>
+        <li>
+          Vendor verification documents: 30 days after we approve or reject the business (see{" "}
+          <a href="#vendors">Vendors</a>).
+        </li>
         <li>
           Records of actions Attendly staff take on accounts: kept to show the service is run
           fairly, even after an account is deleted.

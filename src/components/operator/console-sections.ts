@@ -15,6 +15,12 @@ export interface ConsoleSection {
 export const CONSOLE_SECTIONS: ConsoleSection[] = [
   { href: "/dashboard/operator", label: "Overview" },
   { href: "/dashboard/operator/users", label: "Users", permission: { user: ["list"] } },
+  {
+    href: "/dashboard/operator/verifications",
+    label: "Verifications",
+    // Identity documents: only the operators who decide see them (T-806)
+    permission: { vendor: ["verify"] },
+  },
   { href: "/dashboard/operator/staff", label: "Staff", permission: { staff: ["manage"] } },
   { href: "/dashboard/operator/audit", label: "Audit", permission: { audit: ["read"] } },
 ];

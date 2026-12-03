@@ -26,6 +26,7 @@ import {
 import { ApiError, BadRequestError, ConflictError } from "@/server/http/errors";
 import { vendorRepo, type VendorProfile } from "@/server/repositories/vendor.repo";
 import type { UpdateVendorProfileInput } from "@/server/validation/vendor.schemas";
+import { notifyVerifiers } from "./vendor-emails";
 
 // The same shape as a zod 400 (z.flattenError), so the form shows it under the field
 const fieldError = (field: string, message: string) =>
@@ -68,6 +69,8 @@ export function ownVendorProfile(profile: VendorProfile) {
     instagram: profile.instagram,
     contactEmail: profile.contactEmail,
     showPhonePublicly: profile.showPhonePublicly,
+    // Why the last review failed (T-806), until the vendor resubmits
+    rejectionReason: profile.rejectionReason,
   };
 }
 
@@ -90,7 +93,7 @@ export async function updateVendorProfile(
   }
 
   // Changing what an operator verified
-  let statusUpdate: { status: VendorStatus; publishedAt?: null } | undefined;
+  let statusUpdate: { status: VendorStatus; submittedAt: Date; publishedAt?: null } | undefined;
   const reviewedChanges = changedReviewedFields(profile, fields);
   if (profile.status === "SUSPENDED" && reviewedChanges.length > 0) {
     throw new ConflictError(
@@ -104,8 +107,10 @@ export async function updateVendorProfile(
         fields: reviewedChanges,
       });
     }
+    // Back in the verification queue, as of now (T-806)
     statusUpdate = {
       status: "PENDING_REVIEW",
+      submittedAt: now,
       ...(profile.status === "PUBLISHED" ? { publishedAt: null } : {}),
     };
   }
@@ -137,6 +142,7 @@ export async function updateVendorProfile(
     throw error;
   }
   if (!updated) throw new ConflictError(CHANGED_MEANWHILE);
+  if (statusUpdate) await notifyVerifiers(updated.businessName, "changed");
   return updated;
 }
 
