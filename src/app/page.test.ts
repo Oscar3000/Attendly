@@ -12,7 +12,12 @@ vi.mock("@/server/auth/current-user", () => ({
   getCurrentUser: async () => ({ id: "user-1" }),
 }));
 vi.mock("@/server/repositories/vendor.repo", () => ({
-  vendorRepo: { getByUserId: async () => (account.vendor ? { id: "vendor-1" } : undefined) },
+  vendorRepo: {
+    getByUserId: async () => (account.vendor ? { id: "vendor-1" } : undefined),
+    // The vendor section (T-809, landing-vendors.db.test.ts): no vendors yet
+    listPlacedNow: async () => [],
+    list: async () => ({ vendors: [], total: 0, page: 1, pageCount: 1 }),
+  },
 }));
 
 async function render(sessionCookie: string, vendor = false) {

@@ -1,7 +1,7 @@
 /**
  * The operator console's sections, in navigation order (T-702). A section is added here by the
  * ticket that builds it, never stubbed: Users (T-703), Vendors and Verifications (T-806, T-813),
- * Placements (T-814), Reports (T-707), Staff (T-704), Audit (T-705)
+ * Placements (T-809), Reports (T-707), Staff (T-704), Audit (T-705)
  */
 import type { OperatorPermission } from "@/lib/operator-roles";
 
@@ -20,6 +20,11 @@ export const CONSOLE_SECTIONS: ConsoleSection[] = [
     label: "Verifications",
     // Identity documents: only the operators who decide see them (T-806)
     permission: { vendor: ["verify"] },
+  },
+  {
+    href: "/dashboard/operator/placements",
+    label: "Placements",
+    permission: { placement: ["read"] },
   },
   { href: "/dashboard/operator/staff", label: "Staff", permission: { staff: ["manage"] } },
   { href: "/dashboard/operator/audit", label: "Audit", permission: { audit: ["read"] } },
