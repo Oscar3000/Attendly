@@ -144,14 +144,13 @@ export function PublishCard({ profile, imageCount, unsavedChanges, onChange }: P
         </div>
       )}
 
-      {published && (
-        <Link
-          href={`/vendors/${profile.slug}`}
-          className="mt-3 inline-flex min-h-11 items-center font-semibold underline"
-        >
-          View public page
-        </Link>
-      )}
+      {/* Unpublished, the page is a preview only its owner and staff can open (T-808) */}
+      <Link
+        href={`/vendors/${profile.slug}`}
+        className="mt-3 inline-flex min-h-11 items-center font-semibold underline"
+      >
+        {published ? "View public page" : "Preview your page"}
+      </Link>
     </section>
   );
 }

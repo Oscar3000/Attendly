@@ -67,6 +67,7 @@ src/
       door/[token]/check-in/  # A door helper's check-in (link token, no sign-in); same scan() as the host's
       health/                 # Health check
     vendors/                  # Public vendor directory (T-807): filters in the URL (src/lib/vendor-directory.ts), indexable; sitemap.ts and robots.ts sit beside it in app/
+    vendors/[slug]/           # A vendor's public page (T-808) + link preview image; unlisted profiles are a 404 except to their owner and operators (a preview)
     e/[slug]/                 # Public event page (no sign-in, noindex) + generated link preview image (opengraph-image.tsx)
     door/[token]/             # A door helper's scanner (T-507): no sign-in, the link is the credential; check-in only
     staff-invite/[token]/     # Accept a staff invite (T-704): sign up or log in with the invited email (`?next=` brings them back), then accept
@@ -88,7 +89,7 @@ src/
     events/                   # The event form's values and validation
     home/                     # The public event page: hero, countdown, details cards, colour swatches
     legal/                    # LegalPage: the privacy policy and terms' shell (contents list, linkable sections, draft notice)
-    vendors/                  # Public vendor pages: SiteHeader, VendorCardView
+    vendors/                  # Public vendor pages: SiteHeader, VendorCardView, VendorGallery
     landing/                  # The product landing page at / (sign-up CTA, or "Your events" when signed in); "Vendors for your day" (LandingVendors, T-809): placed vendors by category tab, or the newest
   lib/
     types.ts                  # TypeScript interfaces
@@ -106,7 +107,7 @@ src/
   server/                     # Server-only code (`import 'server-only'`)
     db/client.ts              # Prisma client singleton
     repositories/             # invitation.repo.ts, event.repo.ts, metrics.repo.ts, image.repo.ts, check-in.repo.ts, door-link.repo.ts, operator-user.repo.ts, operator-audit.repo.ts, staff.repo.ts, platform-metrics.repo.ts, vendor.repo.ts, vendor-image.repo.ts, vendor-document.repo.ts, placement.repo.ts (all Prisma queries)
-    vendors/                  # requireVendorProfile(), createVendor() (slug from the business name, terms version recorded), updateVendorProfile() / publishVendor() / unpublishVendor() (T-804), vendor-documents.ts (documents, submitting, documentResponse()), vendor-review.ts (operators' decisions), vendor-emails.ts
+    vendors/                  # requireVendorProfile(), createVendor() (slug from the business name, terms version recorded), updateVendorProfile() / publishVendor() / unpublishVendor() (T-804), vendor-documents.ts (documents, submitting, documentResponse()), vendor-review.ts (operators' decisions), vendor-emails.ts, public-vendor.ts (getVendorPage(): what /vendors/[slug] shows, and to whom)
     operator/audit.ts         # recordOperatorAction(): the only writer of the operator audit trail
     operator/user-access.ts   # userAccess() (what an operator may do to an account) and getImpersonation()
     operator/staff-emails.ts  # Staff change emails: the person whose role changed and the owner who changed it
