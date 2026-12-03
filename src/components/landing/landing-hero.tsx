@@ -46,9 +46,10 @@ type SampleId = keyof typeof SAMPLES;
 
 /**
  * Landing page header and hero: what Attendly is, the main call to action, and a sample ticket
- * to play with. Signed-in hosts get a link to their events instead of log in / sign up
+ * to play with. Signed-in hosts get a link to their events instead of log in / sign up, and
+ * vendors one to their vendor dashboard too
  */
-export function LandingHero({ signedIn }: { signedIn: boolean }) {
+export function LandingHero({ signedIn, vendor }: { signedIn: boolean; vendor: boolean }) {
   const [sample, setSample] = useState<SampleId>("wedding");
 
   return (
@@ -65,9 +66,19 @@ export function LandingHero({ signedIn }: { signedIn: boolean }) {
             How it works
           </a>
           {signedIn ? (
-            <Link href="/dashboard" className={buttonClasses({ variant: "light", size: "sm" })}>
-              Your events
-            </Link>
+            <>
+              {vendor && (
+                <Link
+                  href="/dashboard/vendor"
+                  className="hidden min-h-11 items-center px-3.5 whitespace-nowrap sm:inline-flex"
+                >
+                  Vendor dashboard
+                </Link>
+              )}
+              <Link href="/dashboard" className={buttonClasses({ variant: "light", size: "sm" })}>
+                Your events
+              </Link>
+            </>
           ) : (
             <>
               <Link

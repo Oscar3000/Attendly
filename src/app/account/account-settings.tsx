@@ -7,7 +7,7 @@ import { authClient } from "@/lib/auth-client";
 import { toAuthFormErrors, type AuthClientError } from "@/lib/auth-errors";
 import { FormError } from "@/components/auth/auth-card";
 import { PasswordField } from "@/components/auth/password-field";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { TextField } from "@/components/ui/text-field";
 
 export type EmailChange = "allowed" | "unavailable";
@@ -18,6 +18,8 @@ interface AccountSettingsProps {
   emailVerified: boolean;
   hasPassword: boolean;
   emailChange: EmailChange;
+  // The account's vendor business (T-803), or null when it isn't a vendor
+  vendorName: string | null;
 }
 
 // A network failure throws instead of returning an error; treat it like any other failure
@@ -46,6 +48,7 @@ export function AccountSettings(props: AccountSettingsProps) {
             emailChange={props.emailChange}
           />
           <PasswordSection hasPassword={props.hasPassword} />
+          <VendorSection vendorName={props.vendorName} />
         </div>
       </main>
     </>
@@ -58,6 +61,30 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       <h2 className="mb-4 font-display text-[26px] font-extrabold tracking-tight">{title}</h2>
       {children}
     </section>
+  );
+}
+
+// Create or open the account's vendor profile (T-803)
+function VendorSection({ vendorName }: { vendorName: string | null }) {
+  return (
+    <Section title="Vendor">
+      <p className="mb-4 text-[15px] text-slate">
+        {vendorName ? (
+          <>
+            You list <span className="font-semibold text-ink">{vendorName}</span> in the vendor
+            directory.
+          </>
+        ) : (
+          "Provide services at events? List your business in the vendor directory so hosts can find you."
+        )}
+      </p>
+      <Link
+        href={vendorName ? "/dashboard/vendor" : "/dashboard/vendor/new"}
+        className={buttonClasses({ variant: "secondary", className: "w-full" })}
+      >
+        {vendorName ? "Open vendor dashboard" : "Become a vendor"}
+      </Link>
+    </Section>
   );
 }
 

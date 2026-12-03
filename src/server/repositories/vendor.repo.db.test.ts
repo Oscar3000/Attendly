@@ -32,6 +32,8 @@ const caterer: VendorProfileInput = {
   country: "NG",
   region: "NG-LA",
   eventTypes: ["WEDDING", "BIRTHDAY"],
+  termsVersion: "2026-12-03",
+  termsAcceptedAt: new Date("2027-01-01T00:00:00Z"),
 };
 
 // A listed vendor, published at the given time (newest first in the directory)

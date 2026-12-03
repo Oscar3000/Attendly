@@ -14,6 +14,7 @@ import { eventRepo, type Event } from "@/server/repositories/event.repo";
 import { invitationRepo } from "@/server/repositories/invitation.repo";
 import { doorLinkRepo } from "@/server/repositories/door-link.repo";
 import { checkInRepo } from "@/server/repositories/check-in.repo";
+import { vendorRepo } from "@/server/repositories/vendor.repo";
 import { sessionCookieFor, stubAuthEnv } from "../../../tests/helpers/auth";
 import DashboardPage from "../dashboard/page";
 import EventDashboardLayout from "../dashboard/events/[eventId]/layout";
@@ -58,6 +59,8 @@ const ROUTE_POLICY: Record<
   "/api/door/[token]/check-in": { POST: "victim" },
   // Creating an event makes the caller its owner (T-310)
   "/api/events": { POST: "own" },
+  // Becoming a vendor creates the caller's own profile (T-803)
+  "/api/vendor": { POST: "own" },
   "/api/auth/[...all]": "not tenant data",
   "/api/health": "not tenant data",
 };
@@ -116,6 +119,16 @@ const BODIES: Partial<Record<string, unknown | ((victim: { token: string }) => u
     timezone: "Europe/London",
   },
   "POST /api/events/[eventId]/door-links": { name: "Intruder at the gate" },
+  "POST /api/vendor": {
+    businessName: "Intruder's business",
+    businessKind: "SOLE_TRADER",
+    category: "OTHER",
+    country: "NG",
+    region: "NG-LA",
+    description: "Not to be trusted.",
+    eventTypes: ["OTHER"],
+    acceptTerms: true,
+  },
   "POST /api/door/[token]/check-in": ({ token }: { token: string }) => ({ code: token }),
   "POST /api/events/[eventId]/check-in": ({ token }: { token: string }) => ({ code: token }),
 };
@@ -126,6 +139,7 @@ const VICTIM = {
   eventTitle: "Victim's secret wedding",
   guest: "Victim's guest Zelda",
   doorHelper: "Victim's door helper Ben",
+  vendor: "Victim's catering business",
 };
 
 let victimUserId = "";
@@ -134,6 +148,7 @@ let victimInvitationId = "";
 let victimToken = "";
 let victimDoorLinkId = "";
 let victimCheckInId = "";
+let victimVendorId = "";
 
 beforeAll(() => {
   stubAuthEnv();
@@ -165,19 +180,34 @@ beforeEach(async () => {
   await checkInRepo.checkIn(victimEvent.id, victimToken, 1, { doorLinkId: victimDoorLinkId });
   victimCheckInId = (await prisma.checkIn.findFirstOrThrow({ where: { eventId: victimEvent.id } }))
     .id;
+  // A vendor profile too (T-803), so vendor routes have someone else's listing to leak
+  victimVendorId = (
+    await vendorRepo.create(victim.id, {
+      slug: "victim-catering",
+      businessName: VICTIM.vendor,
+      businessKind: "REGISTERED",
+      category: "CATERING",
+      country: "NG",
+      region: "NG-LA",
+      termsVersion: "2026-12-03",
+      termsAcceptedAt: new Date(),
+    })
+  ).id;
 });
 
 // Everything about the victim's data, to compare before and after the attacks
 async function victimSnapshot() {
-  return JSON.stringify(
-    await prisma.event.findMany({
-      where: { owner: { email: VICTIM.email } },
-      include: {
-        invitations: { orderBy: { id: "asc" } },
-        doorLinks: { orderBy: { id: "asc" } },
-        checkIns: { orderBy: { id: "asc" } },
-      },
-    }),
+  return (
+    JSON.stringify(
+      await prisma.event.findMany({
+        where: { owner: { email: VICTIM.email } },
+        include: {
+          invitations: { orderBy: { id: "asc" } },
+          doorLinks: { orderBy: { id: "asc" } },
+          checkIns: { orderBy: { id: "asc" } },
+        },
+      }),
+    ) + JSON.stringify(await prisma.vendorProfile.findMany({ where: { id: victimVendorId } }))
   );
 }
 
@@ -257,6 +287,8 @@ describe("another account attacking", () => {
         victimInvitationId,
         victimDoorLinkId,
         victimCheckInId,
+        VICTIM.vendor,
+        victimVendorId,
       ]) {
         if (text.includes(secret)) failures.push(`${label}: response contains "${secret}"`);
       }

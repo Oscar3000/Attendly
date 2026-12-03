@@ -50,10 +50,13 @@ src/
     dashboard/operator/audit/ # Audit trail viewer (T-705), every role, read-only: filter by operator, target type, action, UTC date range; rows link to their target
     dashboard/operator/staff/ # Staff (owner only): list operators, add by email (an account at once, anyone else by invite), change or remove a role, revoke invites
     dashboard/events/new/     # Create an event (POST /api/events); slug generated from the title
+    dashboard/vendor/         # Vendor dashboard (Phase 8): status card and section nav (VENDOR_SECTIONS); requireVendorProfile() sends an account without a profile to new/
+    dashboard/vendor/new/     # Become a vendor (T-803): POST /api/vendor creates a DRAFT profile; signed-out visitors go to /signup?next=
     dashboard/events/[eventId]/ # Event dashboard, settings, check-in scanner, door helper links, create/edit/bulk/success pages; layout checks ownership (404 otherwise) and shows the public page link
     api/
       auth/login|logout/      # Admin auth endpoints
       events/                 # POST: create an event (any signed-in user becomes its owner)
+      vendor/                 # The caller's vendor profile (requireVendorProfile): POST creates it (409 if they have one)
       events/[eventId]/       # Event-scoped, owner only (requireEventOwner): PUT settings, invitations (+ [id], bulk), metrics, status, check-in, check-ins (+ [checkInId] undo), door-links (+ [linkId])
       door/[token]/check-in/  # A door helper's check-in (link token, no sign-in); same scan() as the host's
       health/                 # Health check
@@ -73,6 +76,7 @@ src/
     admin/                    # Dashboard: app and event headers, events list, guest table, guest and add-guests panels, replies and check-in cards
     auth/                     # AuthCard, PasswordField, Google button
     operator/                 # Operator console: section list (one entry per landed section) and its nav
+    vendor/                   # Vendor dashboard: status steps (vendorProgress), section list and nav
     check-in/                 # Door check-in: QrCamera, CheckInFlow (scan, how many) and the full-screen CheckInResult; wording in src/lib/check-in.ts
     events/                   # The event form's values and validation
     home/                     # The public event page: hero, countdown, details cards, colour swatches
@@ -89,6 +93,7 @@ src/
   server/                     # Server-only code (`import 'server-only'`)
     db/client.ts              # Prisma client singleton
     repositories/             # invitation.repo.ts, event.repo.ts, metrics.repo.ts, image.repo.ts, check-in.repo.ts, door-link.repo.ts, operator-user.repo.ts, operator-audit.repo.ts, staff.repo.ts, platform-metrics.repo.ts, vendor.repo.ts (all Prisma queries)
+    vendors/                  # requireVendorProfile(), createVendor() (slug from the business name, terms version recorded)
     operator/audit.ts         # recordOperatorAction(): the only writer of the operator audit trail
     operator/user-access.ts   # userAccess() (what an operator may do to an account) and getImpersonation()
     operator/staff-emails.ts  # Staff change emails: the person whose role changed and the owner who changed it
@@ -97,6 +102,7 @@ src/
   store/
     store.ts                  # Redux store config
     invitationApi.ts          # RTK Query API slice
+    vendorApi.ts              # Vendor endpoints, injected into invitationApi
     ReduxProvider.tsx          # Provider wrapper
 prisma/
   schema.prisma               # DB schema (Invitation model, RsvpStatus enum)
@@ -112,7 +118,7 @@ src/middleware.ts              # Account route protection (session cookie presen
 - `OperatorAction` (`operator_actions`): id (cuid), operatorId? → User (set null: the row outlives the account), role (at the time), targetType (USER|VENDOR|PLACEMENT|REVIEW|REPORT|STAFF), targetId, action (e.g. `user.ban`), note?, metadata (Json), createdAt. The operator audit trail (T-702); never deleted
 - `StaffInvite` (`staff_invites`): id (cuid), email (lowercased), role, tokenHash (SHA-256 of the token in `/staff-invite/<token>`, shown once), invitedById? → User (set null), createdAt, expiresAt (7 days), acceptedAt?, revokedAt?. An owner's invite for an email with no account (T-704); a new invite for the same email revokes the old one
 - `EventImage` (`event_images`): id (uuid), eventId → Event (cascade delete), bytes (re-encoded WebP), contentType, createdAt. Uploaded covers, served at `/uploads/<id>.webp`
-- `VendorProfile` (`vendor_profiles`, Phase 8, decided in `docs/decisions/vendors.md`): id (cuid), userId → User (unique, cascade delete), slug (unique, `/vendors/<slug>`), businessName, businessKind (REGISTERED|SOLE_TRADER), registrationNumber? (normalised, `RC1234567`), category + secondaryCategories (`VendorCategory`, at most two, never the primary), specialty?, description, country (ISO, from `vendor-countries.ts`), region (ISO 3166-2), serviceArea?, currency (from the country), priceBand? (1–4), eventTypes, phone?/whatsapp? (E.164), website?, instagram?, contactEmail? (never public), showPhonePublicly, status (DRAFT|PENDING_REVIEW|VERIFIED|PUBLISHED|REJECTED|SUSPENDED), verifiedAt?, verifiedByUserId? → User (set null), publishedAt?, createdAt, updatedAt. Public only when PUBLISHED and the owner isn't banned (`publicVendorWhere()` in `vendor.repo.ts`)
+- `VendorProfile` (`vendor_profiles`, Phase 8, decided in `docs/decisions/vendors.md`): id (cuid), userId → User (unique, cascade delete), slug (unique, `/vendors/<slug>`), businessName, businessKind (REGISTERED|SOLE_TRADER), registrationNumber? (normalised, `RC1234567`), category + secondaryCategories (`VendorCategory`, at most two, never the primary), specialty?, description, country (ISO, from `vendor-countries.ts`), region (ISO 3166-2), serviceArea?, currency (from the country), priceBand? (1–4), eventTypes, phone?/whatsapp? (E.164), website?, instagram?, contactEmail? (never public), showPhonePublicly, termsVersion + termsAcceptedAt (the terms accepted at registration, `LEGAL.termsVersion`), status (DRAFT|PENDING_REVIEW|VERIFIED|PUBLISHED|REJECTED|SUSPENDED), verifiedAt?, verifiedByUserId? → User (set null), publishedAt?, createdAt, updatedAt. Public only when PUBLISHED and the owner isn't banned (`publicVendorWhere()` in `vendor.repo.ts`)
 - `VendorImage` (`vendor_images`): like `EventImage` plus position (lowest is the cover); served by `/uploads` too. `VendorDocument` (`vendor_documents`): verification documents (kind, bytes, contentType, reviewedAt?, reviewNote?), private, never served by `/uploads`. `VendorPlacement` (`vendor_placements`): vendorId, category (never OTHER), startsAt, endsAt, source (MANUAL|PAID), paymentRef?, amountPaid? (minor units), currency?, createdByUserId? → User (set null). All cascade with the profile; CHECK constraints in the migration guard price band, secondary categories and placements
 - Better Auth tables: `users`, `sessions`, `accounts`, `verifications` (create users through Better Auth, never with Prisma directly). The admin plugin adds `role` ("user", or a staff role; null on older accounts means "user"), `banned`, `banReason`, `banExpires` to `users` and `impersonatedBy` to `sessions`
 
@@ -125,7 +131,7 @@ src/middleware.ts              # Account route protection (session cookie presen
 - **Bans and impersonation** (T-703): a ban sets the plugin's `banned` / `banReason` / `banExpires` and deletes the account's sessions, in one transaction with its audit row (`operatorUserRepo.ban`); the plugin then refuses the account at sign-in with the reason (`bannedUserMessage` in `auth.ts`). Staff and your own account can't be banned or impersonated. Impersonation goes through the plugin (a one-hour session with `impersonatedBy`, the operator's session kept in an `admin_session` cookie); `ImpersonationBanner` shows on the dashboard and account pages with "End now" (`endImpersonation`). Start and end are audited; one that runs out by itself has no end row, and the operator logs in again
 - **Staff** (T-704): owners manage roles at `/dashboard/operator/staff` through `staffRepo` (role column written directly, in a serializable transaction with the audit row). There is always at least one owner: demoting or removing the last one is refused. An invite grants its role only to an account with the invited email that opens the link, and never lowers a role the account already has
 - Session helpers live in `src/server/auth/current-user.ts`: `getCurrentUser()` and `requireUser()` (401). Route handlers pass `request.headers`; pages and server actions call them without arguments
-- **Middleware** is optimistic for accounts: it only checks a Better Auth session cookie is present (`getSessionCookie()`), redirecting to `/login` (pages) or returning 401 (API). It only covers `/dashboard`, `/api/events` and `/api/operator`
+- **Middleware** is optimistic for accounts: it only checks a Better Auth session cookie is present (`getSessionCookie()`), redirecting to `/login` (pages) or returning 401 (API). It only covers `/dashboard`, `/api/events`, `/api/operator` and `/api/vendor` (not the public `/api/vendors`); a signed-out visit to `/dashboard/vendor/new` goes to `/signup?next=` instead
 
 ## Environment Variables
 
@@ -144,6 +150,8 @@ All required variables are validated at startup (`src/instrumentation.ts` -> `sr
 - Event times are stored in UTC with an IANA `timezone`; hosts enter wall-clock times. Convert with `zonedTimeToUtc()` (and back to a form value with `utcToZonedLocal()`) and display with `formatEventDateTime()` / `formatEventDate()` / `formatEventTime()` from `src/lib/timezones.ts`; invitations carry `eventTimezone` for this (built on `Intl`, no date library)
 
 - Event-scoped code calls `requireEventOwner(eventId, headers?)` (`src/server/events/require-event-owner.ts`): 401 when signed out, the same 404 for a missing event and someone else's event, and returns `{ user, event }`. Ownership is the only permission; every account has the same powers
+
+- Vendor code calls `requireVendorProfile(headers?)` (`src/server/vendors/require-vendor-profile.ts`), the one place that resolves the caller's profile: with headers 401 signed out and 404 without a profile; without headers (pages) `/login` or `/dashboard/vendor/new`. Returns `{ user, profile }`; there's no way to address another account's profile under `/api/vendor`
 
 - Operator pages, server actions and routes call `requireOperator(permission?, headers?)` (`src/server/auth/require-operator.ts`), e.g. `requireOperator({ vendor: ["verify"] }, request.headers)`: with headers 401 signed out, 404 for a non-operator, 403 without the permission; without headers (pages, actions) `/login` or a 404 page. `getOperator()` returns `{ user, role }` or null for pages that only change what they show. Permission checks never live in components. Console pages go under `/dashboard/operator/*` (each page calls the guard itself, not only the layout; add the section to `CONSOLE_SECTIONS` with its permission), their API under `/api/operator/*`. Every operator write calls `recordOperatorAction(tx, operator, ...)` inside the transaction that makes the change
 

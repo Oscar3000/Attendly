@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getAuth } from "@/server/auth/auth";
 import { getCurrentUser } from "@/server/auth/current-user";
 import { canSendEmail } from "@/server/email/send-email";
+import { vendorRepo } from "@/server/repositories/vendor.repo";
 import { AppHeader } from "@/components/admin/app-header";
 import { ImpersonationBanner } from "@/components/admin/impersonation-banner";
 import { AccountSettings, type EmailChange } from "./account-settings";
@@ -17,6 +18,7 @@ export default async function AccountPage() {
   const hasPassword = accounts.some((account) => account.providerId === "credential");
   // An email change is confirmed by email
   const emailChange: EmailChange = canSendEmail() ? "allowed" : "unavailable";
+  const vendor = await vendorRepo.getByUserId(user.id);
 
   return (
     <>
@@ -28,6 +30,7 @@ export default async function AccountPage() {
         emailVerified={user.emailVerified}
         hasPassword={hasPassword}
         emailChange={emailChange}
+        vendorName={vendor?.businessName ?? null}
       />
     </>
   );

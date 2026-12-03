@@ -388,6 +388,9 @@ model VendorProfile {
   // Where inquiries go (the account email when empty); never shown publicly
   contactEmail        String?
   showPhonePublicly   Boolean            @default(false)
+  // The terms the vendor accepted when registering (T-803): LEGAL.termsVersion, and when
+  termsVersion        String
+  termsAcceptedAt     DateTime
   status              VendorStatus       @default(DRAFT)
   verifiedAt          DateTime?
   verifiedByUserId    String?

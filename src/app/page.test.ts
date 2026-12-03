@@ -6,9 +6,18 @@ const cookie = vi.hoisted(() => ({ value: "" }));
 vi.mock("next/headers", () => ({
   headers: async () => new Headers(cookie.value ? { cookie: cookie.value } : {}),
 }));
+// The account behind the cookie, and whether it has a vendor profile (T-803)
+const account = vi.hoisted(() => ({ vendor: false }));
+vi.mock("@/server/auth/current-user", () => ({
+  getCurrentUser: async () => ({ id: "user-1" }),
+}));
+vi.mock("@/server/repositories/vendor.repo", () => ({
+  vendorRepo: { getByUserId: async () => (account.vendor ? { id: "vendor-1" } : undefined) },
+}));
 
-async function render(sessionCookie: string) {
+async function render(sessionCookie: string, vendor = false) {
   cookie.value = sessionCookie;
+  account.vendor = vendor;
   return renderToStaticMarkup(await HomePage());
 }
 
@@ -30,6 +39,13 @@ describe("landing page", () => {
     expect(links(html)).toContain("/dashboard");
     expect(links(html)).not.toContain("/signup");
     expect(links(html)).not.toContain("/login");
+    expect(links(html)).not.toContain("/dashboard/vendor");
+  });
+
+  it("offers vendors their vendor dashboard too", async () => {
+    const html = await render("better-auth.session_token=any-value", true);
+
+    expect(links(html)).toEqual(expect.arrayContaining(["/dashboard", "/dashboard/vendor"]));
   });
 
   it("doesn't mention the original wedding", async () => {
