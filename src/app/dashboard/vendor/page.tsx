@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireVendorProfile } from "@/server/vendors/require-vendor-profile";
+import { vendorRepo } from "@/server/repositories/vendor.repo";
 import { VendorNav } from "@/components/vendor/vendor-nav";
 import { VENDOR_STEPS, vendorProgress } from "@/components/vendor/vendor-steps";
 import { categoryLabel } from "@/lib/vendor-categories";
 import { regionName } from "@/lib/vendor-countries";
 import { LEGAL } from "@/lib/legal";
+import { isProfileComplete } from "@/lib/vendor-profile";
 import { cn } from "@/lib/utils";
+import { buttonClasses } from "@/components/ui/button";
 
 export const metadata: Metadata = { title: "Vendor dashboard · Attendly" };
 
@@ -16,7 +19,8 @@ export const metadata: Metadata = { title: "Vendor dashboard · Attendly" };
  */
 export default async function VendorDashboardPage() {
   const { profile } = await requireVendorProfile();
-  const progress = vendorProgress(profile.status);
+  const complete = isProfileComplete(profile, await vendorRepo.countImages(profile.id));
+  const progress = vendorProgress(profile.status, complete);
 
   return (
     <main className="px-6 pt-12 pb-18">
@@ -88,14 +92,25 @@ export default async function VendorDashboardPage() {
             </ol>
           )}
 
-          {profile.status === "PUBLISHED" && (
-            <Link
-              href={`/vendors/${profile.slug}`}
-              className="mt-5 inline-flex min-h-11 items-center font-semibold underline"
-            >
-              View public page
-            </Link>
-          )}
+          <div className="mt-5 flex flex-wrap gap-x-6">
+            {/* The profile editor also publishes, once verified */}
+            {(progress.current === 0 || profile.status === "VERIFIED") && (
+              <Link
+                href="/dashboard/vendor/profile"
+                className={buttonClasses({ variant: "secondary", size: "sm" })}
+              >
+                {profile.status === "VERIFIED" ? "Publish your page" : "Complete your profile"}
+              </Link>
+            )}
+            {profile.status === "PUBLISHED" && (
+              <Link
+                href={`/vendors/${profile.slug}`}
+                className="inline-flex min-h-11 items-center font-semibold underline"
+              >
+                View public page
+              </Link>
+            )}
+          </div>
         </section>
       </div>
     </main>

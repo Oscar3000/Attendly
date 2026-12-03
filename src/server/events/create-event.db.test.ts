@@ -50,6 +50,11 @@ describe("createEvent", () => {
     expect([second.slug, third.slug]).toEqual(["ada-s-30th-2", "ada-s-30th-3"]);
   });
 
+  it("never takes a reserved word as the slug", async () => {
+    const event = await createEvent(ownerId, { ...party, title: "New" });
+    expect(event.slug).toBe("new-2");
+  });
+
   it("gets distinct slugs when the same title is created concurrently", async () => {
     const events = await Promise.all(Array.from({ length: 4 }, () => createEvent(ownerId, party)));
 

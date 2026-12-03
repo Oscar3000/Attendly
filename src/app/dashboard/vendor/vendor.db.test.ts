@@ -109,6 +109,14 @@ describe("POST /api/vendor", () => {
     expect(vendor.slug).toBe("mama-t-s-kitchen-2");
   });
 
+  it("never takes a reserved word as the slug", async () => {
+    await signIn();
+    const { vendor } = (await (await register({ ...valid, businessName: "Vendors" })).json()) as {
+      vendor: { slug: string };
+    };
+    expect(vendor.slug).toBe("vendors-2");
+  });
+
   it("refuses a second profile for the same account", async () => {
     const user = await signIn();
     await register(valid);

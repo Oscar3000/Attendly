@@ -989,7 +989,9 @@ Additive migration, no code paths change yet.
 - **Depends on:** T-802, T-1005
 - **Files:** ~14
 
-### T-804 · Vendor profile editor · M
+### ✅ T-804 · Vendor profile editor · M
+
+- **As built:** the rules live in `src/lib/vendor-profile.ts` (limits, `slugError()`, `publishGaps()`, `changeNeedsReview()`, `isProfileComplete()`), shared by the form and the server; the writes are in `src/server/vendors/update-vendor-profile.ts`. Publish / Unpublish is `POST` / `DELETE /api/vendor/profile/publish`. The once-only slug change is recorded in `slugChangedAt` (migration `20261203200000_add_vendor_slug_changed_at`); `src/lib/reserved-slugs.ts` is shared with event slugs, and a generated slug that's reserved starts at `-2`. Besides the business name and registration number, a change of business kind or country also sends a verified profile back to PENDING_REVIEW (they decide which documents were checked); the server asks with a 409 (`details.requiresReview`) unless the body has `acknowledgeReview: true`. A SUSPENDED profile can't change those fields. A PUBLISHED profile can't save a description under 80 characters or drop its last contact method. A contact method is a phone, WhatsApp, website or Instagram; `showPhonePublicly` covers phone and WhatsApp. Publishing already requires a photo, so a verified vendor can't publish until T-805 lands. Status changes are conditional on the status read (`vendorRepo.update(..., { status })`), so they never overwrite an operator's decision made meanwhile. The dashboard's status card moves a complete draft (`isProfileComplete()`: what publishing needs plus a registered business's number) to "Submit for verification". Re-review after a name change doesn't email the operators yet: T-806 adds that with the queue.
 
 `/dashboard/vendor/profile`: every public field from T-802 (description with a character limit, contacts and whether to show the phone, price band, event types, categories, specialty, service area). Server validation with zod, like event settings. PUT `/api/vendor/profile`.
 

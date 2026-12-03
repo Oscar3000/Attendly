@@ -22,14 +22,31 @@ export interface VendorProgress {
   tone: "normal" | "attention";
 }
 
-export function vendorProgress(status: VendorStatus): VendorProgress {
+// The status in a word or two, for chips
+export const VENDOR_STATUS_LABELS: Record<VendorStatus, string> = {
+  DRAFT: "Draft",
+  PENDING_REVIEW: "Under review",
+  VERIFIED: "Verified",
+  PUBLISHED: "Live",
+  REJECTED: "Changes needed",
+  SUSPENDED: "Suspended",
+};
+
+// `complete`: the profile has everything verification and publishing need (isProfileComplete())
+export function vendorProgress(status: VendorStatus, complete = false): VendorProgress {
   switch (status) {
     case "DRAFT":
-      return {
-        current: 0,
-        message: "Add your contacts, photos and the details hosts look for.",
-        tone: "normal",
-      };
+      return complete
+        ? {
+            current: 1,
+            message: "Your profile is complete. Next, verify your business.",
+            tone: "normal",
+          }
+        : {
+            current: 0,
+            message: "Add your contacts, photos and the details hosts look for.",
+            tone: "normal",
+          };
     case "REJECTED":
       return {
         current: 1,

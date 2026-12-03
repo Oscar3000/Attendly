@@ -61,6 +61,9 @@ const ROUTE_POLICY: Record<
   "/api/events": { POST: "own" },
   // Becoming a vendor creates the caller's own profile (T-803)
   "/api/vendor": { POST: "own" },
+  // The caller's own profile only (T-804): an account without one gets a 404
+  "/api/vendor/profile": { PUT: "victim" },
+  "/api/vendor/profile/publish": { POST: "victim", DELETE: "victim" },
   "/api/auth/[...all]": "not tenant data",
   "/api/health": "not tenant data",
 };
@@ -128,6 +131,17 @@ const BODIES: Partial<Record<string, unknown | ((victim: { token: string }) => u
     description: "Not to be trusted.",
     eventTypes: ["OTHER"],
     acceptTerms: true,
+  },
+  "PUT /api/vendor/profile": {
+    businessName: "Hacked business",
+    businessKind: "SOLE_TRADER",
+    slug: "hacked",
+    category: "OTHER",
+    country: "NG",
+    region: "NG-LA",
+    description: "Not to be trusted.",
+    eventTypes: ["OTHER"],
+    acknowledgeReview: true,
   },
   "POST /api/door/[token]/check-in": ({ token }: { token: string }) => ({ code: token }),
   "POST /api/events/[eventId]/check-in": ({ token }: { token: string }) => ({ code: token }),

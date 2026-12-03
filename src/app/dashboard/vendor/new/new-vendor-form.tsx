@@ -14,6 +14,7 @@ import {
   type VendorBusinessKind,
 } from "@/lib/vendor-countries";
 import { LEGAL } from "@/lib/legal";
+import { DESCRIPTION_MAX } from "@/lib/vendor-profile";
 import { useCreateVendorMutation, type CreateVendorForm } from "@/store/vendorApi";
 import { FormError } from "@/components/auth/auth-card";
 import { fieldErrorsFrom, selectClass } from "@/components/events/event-form";
@@ -22,8 +23,6 @@ import { TextField } from "@/components/ui/text-field";
 
 type Field = keyof CreateVendorForm;
 type FieldErrors = Partial<Record<Field, string>>;
-
-const DESCRIPTION_MAX = 2000;
 
 const KINDS: { value: VendorBusinessKind; label: string; hint: string }[] = [
   { value: "REGISTERED", label: "Registered business", hint: "Registered with the CAC" },
