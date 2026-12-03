@@ -3,6 +3,7 @@
  * Used by /dashboard/vendor/new (T-803) and /dashboard/vendor/profile (T-804)
  */
 import type { VendorStatus } from "@prisma/client";
+import type { BookingStatus } from "@/lib/vendor-bookings";
 import type { VendorCategory } from "@/lib/vendor-categories";
 import type { VendorBusinessKind, VendorDocumentKind } from "@/lib/vendor-countries";
 import type { CreateEventForm } from "./eventInvitationApi";
@@ -88,6 +89,36 @@ export interface VendorDocumentInfo {
   reviewedAt: string | null;
 }
 
+// A booking in the vendor's calendar (T-810), times in UTC with the booking's zone
+export interface VendorBookingInfo {
+  id: string;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  timezone: string;
+  venueName: string | null;
+  status: BookingStatus;
+  notes: string | null;
+  eventId: string | null;
+}
+
+// What the booking form sends: times as datetime-local values on `timezone`
+export interface BookingForm {
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  timezone: string;
+  venueName: string;
+  status: BookingStatus;
+  notes: string;
+}
+
+export interface BookingSaved {
+  booking: VendorBookingInfo;
+  // Other live bookings the same day: a warning
+  sameDay: { id: string; title: string; status: BookingStatus }[];
+}
+
 export const vendorApi = invitationApi.injectEndpoints({
   endpoints: (builder) => ({
     createVendor: builder.mutation<{ vendor: { id: string; slug: string } }, CreateVendorForm>({
@@ -132,6 +163,33 @@ export const vendorApi = invitationApi.injectEndpoints({
     submitForVerification: builder.mutation<{ vendor: OwnVendorProfile }, void>({
       query: () => ({ url: "vendor/verification", method: "POST" }),
     }),
+    // The calendar (T-810): every write refetches every range on screen
+    getVendorBookings: builder.query<
+      { bookings: VendorBookingInfo[] },
+      { from: string; to: string }
+    >({
+      query: ({ from, to }) => `vendor/bookings?from=${from}&to=${to}`,
+      providesTags: ["VendorBookings"],
+    }),
+    createVendorBooking: builder.mutation<BookingSaved, BookingForm>({
+      query: (body) => ({ url: "vendor/bookings", method: "POST", body }),
+      invalidatesTags: ["VendorBookings"],
+    }),
+    updateVendorBooking: builder.mutation<BookingSaved, BookingForm & { id: string }>({
+      query: ({ id, ...body }) => ({
+        url: `vendor/bookings/${encodeURIComponent(id)}`,
+        method: "PUT",
+        body,
+      }),
+      invalidatesTags: ["VendorBookings"],
+    }),
+    deleteVendorBooking: builder.mutation<void, string>({
+      query: (id) => ({ url: `vendor/bookings/${encodeURIComponent(id)}`, method: "DELETE" }),
+      invalidatesTags: ["VendorBookings"],
+    }),
+    setVendorAvailability: builder.mutation<{ show: boolean }, boolean>({
+      query: (show) => ({ url: "vendor/availability", method: "PUT", body: { show } }),
+    }),
     setVendorPublished: builder.mutation<{ vendor: OwnVendorProfile }, boolean>({
       query: (published) => ({
         url: "vendor/profile/publish",
@@ -151,4 +209,9 @@ export const {
   useUploadVendorDocumentMutation,
   useDeleteVendorDocumentMutation,
   useSubmitForVerificationMutation,
+  useGetVendorBookingsQuery,
+  useCreateVendorBookingMutation,
+  useUpdateVendorBookingMutation,
+  useDeleteVendorBookingMutation,
+  useSetVendorAvailabilityMutation,
 } = vendorApi;

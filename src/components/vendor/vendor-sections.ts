@@ -12,6 +12,6 @@ export const VENDOR_SECTIONS: VendorSection[] = [
   { label: "Home", href: "/dashboard/vendor", ready: true },
   { label: "Profile", href: "/dashboard/vendor/profile", ready: true }, // T-804
   { label: "Verification", href: "/dashboard/vendor/verification", ready: true }, // T-806
-  { label: "Calendar", href: "/dashboard/vendor/calendar", ready: false }, // T-810
+  { label: "Calendar", href: "/dashboard/vendor/calendar", ready: true }, // T-810
   { label: "Inquiries", href: "/dashboard/vendor/inquiries", ready: false }, // T-811
 ];

@@ -10,6 +10,14 @@ export const invitationApi = createApi({
     baseUrl: "/api/",
   }),
   // Event* tags are per event (id = eventId), used by eventInvitationApi.ts
-  tagTypes: ["Invitation", "EventInvitations", "EventMetrics", "DoorLinks", "CheckIns"],
+  tagTypes: [
+    "Invitation",
+    "EventInvitations",
+    "EventMetrics",
+    "DoorLinks",
+    "CheckIns",
+    // The vendor calendar (T-810)
+    "VendorBookings",
+  ],
   endpoints: () => ({}),
 });
