@@ -50,6 +50,7 @@ src/
     dashboard/operator/users/ # Search accounts, one account's page: ban / lift (admin, owner), impersonate (admin, owner); server actions in actions.ts
     dashboard/operator/audit/ # Audit trail viewer (T-705), every role, read-only: filter by operator, target type, action, UTC date range; rows link to their target
     dashboard/operator/verifications/ # Vendor verification queue (T-806, owner and admin): documents inline, approve / reject server actions in actions.ts
+    dashboard/operator/placements/ # Vendor placements (T-809): by month, active per category; grant a free month, end or cancel (owner, admin), audited; server actions in actions.ts
     dashboard/operator/staff/ # Staff (owner only): list operators, add by email (an account at once, anyone else by invite), change or remove a role, revoke invites
     dashboard/events/new/     # Create an event (POST /api/events); slug generated from the title
     dashboard/vendor/         # Vendor dashboard (Phase 8): status card and section nav (VENDOR_SECTIONS); requireVendorProfile() sends an account without a profile to new/
@@ -90,7 +91,7 @@ src/
     home/                     # The public event page: hero, countdown, details cards, colour swatches
     legal/                    # LegalPage: the privacy policy and terms' shell (contents list, linkable sections, draft notice)
     vendors/                  # Public vendor pages: SiteHeader, VendorCardView, VendorGallery, AvailabilityStrip
-    landing/                  # The product landing page at / (sign-up CTA, or "Your events" when signed in)
+    landing/                  # The product landing page at / (sign-up CTA, or "Your events" when signed in); "Vendors for your day" (LandingVendors, T-809): placed vendors by category tab, or the newest
   lib/
     types.ts                  # TypeScript interfaces
     operator-roles.ts         # Staff roles (owner, admin, support) and their permissions; shared by server and auth client
@@ -98,6 +99,7 @@ src/
     vendor-countries.ts       # Countries open to vendors: currency, regions (ISO 3166-2), required documents; registration number and phone normalising
     vendor-documents.ts       # Verification documents (T-806): limits, what a submission needs, when documents can change
     vendor-bookings.ts        # Vendor bookings (T-810): statuses, the local days a booking covers, month grids, clashes
+    placement-months.ts       # Placement months (T-809): "YYYY-MM" keys, their range on Lagos time, labels
     vendor-directory.ts       # The directory's URL: parseDirectoryQuery(), directoryHref()
     vendor-profile.ts         # Vendor profile rules (T-804): limits, slugError(), publishGaps(), which changes need a new review, isProfileComplete()
     reserved-slugs.ts         # Words no event or vendor slug can be (new, api, vendors, ...)
@@ -106,7 +108,7 @@ src/
     invitation-image.ts       # The downloadable/shareable invitation image (canvas), from the event's details
   server/                     # Server-only code (`import 'server-only'`)
     db/client.ts              # Prisma client singleton
-    repositories/             # invitation.repo.ts, event.repo.ts, metrics.repo.ts, image.repo.ts, check-in.repo.ts, door-link.repo.ts, operator-user.repo.ts, operator-audit.repo.ts, staff.repo.ts, platform-metrics.repo.ts, vendor.repo.ts, vendor-image.repo.ts, vendor-document.repo.ts, vendor-booking.repo.ts (all Prisma queries)
+    repositories/             # invitation.repo.ts, event.repo.ts, metrics.repo.ts, image.repo.ts, check-in.repo.ts, door-link.repo.ts, operator-user.repo.ts, operator-audit.repo.ts, staff.repo.ts, platform-metrics.repo.ts, vendor.repo.ts, vendor-image.repo.ts, vendor-document.repo.ts, vendor-booking.repo.ts, placement.repo.ts (all Prisma queries)
     vendors/                  # requireVendorProfile(), createVendor() (slug from the business name, terms version recorded), updateVendorProfile() / publishVendor() / unpublishVendor() (T-804), vendor-documents.ts (documents, submitting, documentResponse()), vendor-review.ts (operators' decisions), vendor-emails.ts, public-vendor.ts (getVendorPage(): what /vendors/[slug] shows, and to whom)
     operator/audit.ts         # recordOperatorAction(): the only writer of the operator audit trail
     operator/user-access.ts   # userAccess() (what an operator may do to an account) and getImpersonation()
