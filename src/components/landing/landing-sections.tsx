@@ -27,7 +27,7 @@ const FEATURES = [
 /**
  * Landing page below the hero: features, how it works, a closing call to action and the footer
  */
-export function LandingSections({ signedIn }: { signedIn: boolean }) {
+export function LandingSections({ signedIn, vendor }: { signedIn: boolean; vendor: boolean }) {
   return (
     <>
       <section className="px-6 py-24">
@@ -84,9 +84,16 @@ export function LandingSections({ signedIn }: { signedIn: boolean }) {
               Terms
             </Link>
             {signedIn ? (
-              <Link href="/dashboard" className="inline-flex min-h-11 items-center px-2">
-                Your events
-              </Link>
+              <>
+                <Link href="/dashboard" className="inline-flex min-h-11 items-center px-2">
+                  Your events
+                </Link>
+                {vendor && (
+                  <Link href="/dashboard/vendor" className="inline-flex min-h-11 items-center px-2">
+                    Vendor dashboard
+                  </Link>
+                )}
+              </>
             ) : (
               <>
                 <Link href="/login" className="inline-flex min-h-11 items-center px-2">

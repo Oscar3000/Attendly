@@ -42,6 +42,12 @@ export class NotFoundError extends ApiError {
   }
 }
 
+export class ConflictError extends ApiError {
+  constructor(message = "Conflict") {
+    super(409, message);
+  }
+}
+
 export class TooManyRequestsError extends ApiError {
   constructor(retryAfterSeconds: number) {
     super(429, `Too many attempts. Try again in ${retryAfterSeconds} seconds.`, undefined, {

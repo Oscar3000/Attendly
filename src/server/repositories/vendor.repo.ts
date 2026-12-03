@@ -42,6 +42,9 @@ export interface VendorProfileInput {
   instagram?: string | null | undefined;
   contactEmail?: string | null | undefined;
   showPhonePublicly?: boolean | undefined;
+  // The terms accepted at registration (T-803)
+  termsVersion: string;
+  termsAcceptedAt: Date;
 }
 
 // Any subset of the fields plus the review state, which T-804, T-806 and T-813 move along.

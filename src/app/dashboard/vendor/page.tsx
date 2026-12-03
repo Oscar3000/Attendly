@@ -1,0 +1,103 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requireVendorProfile } from "@/server/vendors/require-vendor-profile";
+import { VendorNav } from "@/components/vendor/vendor-nav";
+import { VENDOR_STEPS, vendorProgress } from "@/components/vendor/vendor-steps";
+import { categoryLabel } from "@/lib/vendor-categories";
+import { regionName } from "@/lib/vendor-countries";
+import { LEGAL } from "@/lib/legal";
+import { cn } from "@/lib/utils";
+
+export const metadata: Metadata = { title: "Vendor dashboard · Attendly" };
+
+/**
+ * The vendor's home (T-803): where their profile is on its way to going live, and the way to
+ * each part of the vendor dashboard. Without a profile, /dashboard/vendor/new
+ */
+export default async function VendorDashboardPage() {
+  const { profile } = await requireVendorProfile();
+  const progress = vendorProgress(profile.status);
+
+  return (
+    <main className="px-6 pt-12 pb-18">
+      <div className="mx-auto max-w-[1200px]">
+        <p className="font-mono text-[13px] text-slate">
+          VENDOR · {categoryLabel(profile.category).toUpperCase()} ·{" "}
+          {regionName(profile.country, profile.region).toUpperCase()}
+        </p>
+        <h1 className="mt-2 font-display text-[clamp(2.75rem,6vw,4.5rem)] leading-none font-extrabold tracking-tight break-words">
+          {profile.businessName}
+        </h1>
+        <div className="mt-6">
+          <VendorNav />
+        </div>
+
+        <section
+          aria-labelledby="status-heading"
+          className={cn(
+            "mt-8 max-w-[720px] rounded-[22px] bg-card p-6",
+            progress.tone === "attention" && "border-[1.5px] border-ember",
+          )}
+        >
+          <h2 id="status-heading" className="font-display text-2xl font-extrabold tracking-tight">
+            {profile.status === "SUSPENDED" ? "Suspended" : "Getting listed"}
+          </h2>
+          <p className="mt-1.5 text-[17px]">
+            {progress.message}
+            {profile.status === "SUSPENDED" && (
+              <>
+                {" "}
+                <a href={`mailto:${LEGAL.contactEmail}`} className="underline">
+                  {LEGAL.contactEmail}
+                </a>
+              </>
+            )}
+          </p>
+
+          {profile.status !== "SUSPENDED" && (
+            <ol className="mt-5 grid gap-2">
+              {VENDOR_STEPS.map((step, index) => {
+                const done = index < progress.current;
+                const current = index === progress.current;
+                return (
+                  <li
+                    key={step}
+                    aria-current={current ? "step" : undefined}
+                    className="flex min-h-11 items-center gap-3"
+                  >
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "grid size-8 shrink-0 place-items-center rounded-full font-mono text-[13px] font-medium",
+                        done && "bg-lime text-ink",
+                        current && "bg-ink text-paper",
+                        !done && !current && "border-[1.5px] border-line text-slate",
+                      )}
+                    >
+                      {done ? "✓" : index + 1}
+                    </span>
+                    <span
+                      className={cn(current && "font-semibold", !done && !current && "text-slate")}
+                    >
+                      {step}
+                      {done && <span className="sr-only"> (done)</span>}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+
+          {profile.status === "PUBLISHED" && (
+            <Link
+              href={`/vendors/${profile.slug}`}
+              className="mt-5 inline-flex min-h-11 items-center font-semibold underline"
+            >
+              View public page
+            </Link>
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}

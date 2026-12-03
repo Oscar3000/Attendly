@@ -978,7 +978,9 @@ Additive migration, no code paths change yet.
 - **Depends on:** T-801
 - **Files:** ~9
 
-### T-803 · Become a vendor: registration and the vendor dashboard shell · M
+### ✅ T-803 · Become a vendor: registration and the vendor dashboard shell · M
+
+- **As built:** the profile records the terms it accepted (`termsVersion`, `termsAcceptedAt`, migration `20261203180000_add_vendor_terms`). The form links to `/terms` until T-813 adds the vendor section. Sections whose page hasn't landed show as "soon" in the vendor nav (`VENDOR_SECTIONS`); each ticket flips its own. The status card's first step is DRAFT until T-804 defines a complete profile. The landing page looks up the account only when a session cookie is present. `slugify()` takes a fallback (`vendor` for names with nothing URL-safe). `ConflictError` (409) is new in `src/server/http/errors.ts`.
 
 - `/dashboard/vendor/new`: a form for business name, business kind, primary category, country (Nigeria first) and region, a short description, and the event types served, plus acceptance of the vendor terms (T-1005). Creates a `DRAFT` profile (POST `/api/vendor`) and generates the slug from the business name the way events do from their title. Signed-out visitors land on `/signup?next=/dashboard/vendor/new`.
 - `/dashboard/vendor`: the vendor's home, with a status card that walks through the steps (Complete your profile → Submit for verification → Under review → Verified, publish when ready → Live), a "View public page" link once published, and navigation to Profile, Verification, Calendar, Inquiries. The app header shows "Vendor" next to "Your events" when the user has a profile, and the landing page's "Your events" link for signed-in users gets a "Vendor dashboard" sibling.

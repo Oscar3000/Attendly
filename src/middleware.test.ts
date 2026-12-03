@@ -17,7 +17,7 @@ const passedThrough = (response: Response) => response.headers.get("x-middleware
 const session_token = "any-value";
 const sessionCookie = { "better-auth.session_token": session_token };
 
-describe("account routes (/dashboard, /api/events, /api/operator)", () => {
+describe("account routes (/dashboard, /api/events, /api/operator, /api/vendor)", () => {
   it("lets a request with a session cookie through", async () => {
     expect(passedThrough(await middleware(request("/dashboard", sessionCookie)))).toBe(true);
     expect(passedThrough(await middleware(request("/api/events/abc/metrics", sessionCookie)))).toBe(
@@ -35,6 +35,16 @@ describe("account routes (/dashboard, /api/events, /api/operator)", () => {
 
     expect((await middleware(request("/api/events/abc/invitations"))).status).toBe(401);
     expect((await middleware(request("/api/operator/users"))).status).toBe(401);
+    expect((await middleware(request("/api/vendor"))).status).toBe(401);
+  });
+
+  it("sends people without an account from Become a vendor to sign up first (T-803)", async () => {
+    const page = await middleware(request("/dashboard/vendor/new"));
+    expect(page.headers.get("location")).toBe("http://localhost/signup?next=/dashboard/vendor/new");
+    // The rest of the vendor dashboard is for people who already have an account
+    expect((await middleware(request("/dashboard/vendor"))).headers.get("location")).toBe(
+      "http://localhost/login",
+    );
   });
 
   it("doesn't accept the old admin or PIN guest cookies", async () => {
@@ -48,6 +58,7 @@ describe("account routes (/dashboard, /api/events, /api/operator)", () => {
       "/dashboard/:path*",
       "/api/events/:path*",
       "/api/operator/:path*",
+      "/api/vendor/:path*",
     ]);
   });
 });
