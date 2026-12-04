@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireVendorProfile } from "@/server/vendors/require-vendor-profile";
 import { vendorRepo } from "@/server/repositories/vendor.repo";
+import { vendorStatsRepo } from "@/server/repositories/vendor-stats.repo";
+import { VendorStatsCard } from "@/components/vendor/vendor-stats-card";
+import { addDays } from "@/lib/vendor-bookings";
+import { SPARKLINE_DAYS, statsDayOf } from "@/lib/vendor-stats";
 import { VendorNav } from "@/components/vendor/vendor-nav";
 import { VENDOR_STEPS, vendorProgress } from "@/components/vendor/vendor-steps";
 import { categoryLabel } from "@/lib/vendor-categories";
@@ -21,6 +25,13 @@ export default async function VendorDashboardPage() {
   const { profile } = await requireVendorProfile();
   const complete = isProfileComplete(profile, await vendorRepo.countImages(profile.id));
   const progress = vendorProgress(profile.status, complete);
+  // Numbers once the page has been live (T-815): this month so far and the sparkline's days
+  const today = statsDayOf(new Date());
+  const recent =
+    profile.publishedAt !== null
+      ? await vendorStatsRepo.daily(profile.id, addDays(today, 1 - SPARKLINE_DAYS), today)
+      : null;
+  const month = recent?.filter(({ day }) => day.slice(0, 7) === today.slice(0, 7));
 
   return (
     <main className="px-6 pt-12 pb-18">
@@ -130,6 +141,12 @@ export default async function VendorDashboardPage() {
             )}
           </div>
         </section>
+
+        {recent && month && (
+          <div className="mt-6 max-w-[720px]">
+            <VendorStatsCard month={month} recent={recent} />
+          </div>
+        )}
       </div>
     </main>
   );

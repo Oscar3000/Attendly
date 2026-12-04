@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { getSessionCookie } from "better-auth/cookies";
 import { getCurrentUser } from "@/server/auth/current-user";
 import { vendorRepo, type VendorCard } from "@/server/repositories/vendor.repo";
+import { countVendorStat } from "@/server/vendors/vendor-stats";
 import { LandingHero } from "@/components/landing/landing-hero";
 import { LandingSections } from "@/components/landing/landing-sections";
 import type { LandingVendor, LandingVendorsData } from "@/components/landing/landing-vendors";
@@ -66,6 +67,11 @@ export default async function HomePage() {
   const vendor = user ? (await vendorRepo.getByUserId(user.id)) !== undefined : false;
 
   const vendors = await landingVendors();
+  // Every vendor sent to the section is in its All tab, or is the newest shown (T-815)
+  await countVendorStat("homepageImpressions", [
+    ...vendors.placed.map(({ vendor }) => vendor.id),
+    ...vendors.newest.map(({ id }) => id),
+  ]);
 
   return (
     <main>

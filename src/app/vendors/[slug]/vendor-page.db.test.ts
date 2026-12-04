@@ -9,9 +9,19 @@ import { sessionCookieFor, stubAuthEnv } from "../../../../tests/helpers/auth";
 import VendorPage, { generateMetadata } from "./page";
 import OpengraphImage from "./opengraph-image";
 
-const browser = vi.hoisted(() => ({ cookie: "" }));
+const browser = vi.hoisted(() => ({ cookie: "", userAgent: "" }));
 vi.mock("next/headers", () => ({
-  headers: async () => new Headers(browser.cookie ? { cookie: browser.cookie } : {}),
+  headers: async () =>
+    new Headers({
+      ...(browser.cookie ? { cookie: browser.cookie } : {}),
+      ...(browser.userAgent ? { "user-agent": browser.userAgent } : {}),
+    }),
+}));
+// Counting views (T-815) runs after the response; here it runs at once, awaited by the test
+const afterResponse = vi.hoisted(() => ({ tasks: [] as Promise<unknown>[] }));
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/server")>()),
+  after: (task: () => Promise<unknown>) => afterResponse.tasks.push(task()),
 }));
 
 beforeAll(() => {
@@ -20,6 +30,8 @@ beforeAll(() => {
 
 beforeEach(() => {
   browser.cookie = "";
+  browser.userAgent = "";
+  afterResponse.tasks = [];
 });
 
 const fields: Omit<VendorProfileInput, "slug"> = {
@@ -206,5 +218,45 @@ describe("the link preview image", () => {
     await expect(OpengraphImage(params())).rejects.toMatchObject({
       digest: expect.stringContaining("404"),
     });
+  });
+});
+
+describe("/vendors/[slug] profile views (T-815)", () => {
+  const CHROME =
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
+  const views = async () => {
+    await Promise.all(afterResponse.tasks);
+    const rows = await prisma.vendorStatsDaily.findMany();
+    return rows.reduce((sum, row) => sum + row.profileViews, 0);
+  };
+
+  it("counts a visit from a browser", async () => {
+    await vendor();
+    browser.userAgent = CHROME;
+
+    await render();
+    await render();
+
+    expect(await views()).toBe(2);
+  });
+
+  it("doesn't count bots, link previews or visits without a user agent", async () => {
+    await vendor();
+    for (const userAgent of ["", "Googlebot/2.1", "WhatsApp/2.23.20.0"]) {
+      browser.userAgent = userAgent;
+      await render();
+    }
+
+    expect(await views()).toBe(0);
+  });
+
+  it("doesn't count the owner, or an owner's preview of an unlisted page", async () => {
+    await vendor({ signIn: true });
+    browser.userAgent = CHROME;
+    await render();
+    await prisma.vendorProfile.updateMany({ data: { status: "VERIFIED" } });
+    await render();
+
+    expect(await views()).toBe(0);
   });
 });

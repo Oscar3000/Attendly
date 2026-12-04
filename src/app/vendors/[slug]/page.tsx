@@ -9,6 +9,7 @@ import { AvailabilityStrip } from "@/components/vendors/availability-strip";
 import { InquiryForm } from "@/components/vendors/inquiry-form";
 import { ReportListing } from "@/components/vendors/report-listing";
 import { inquiryEventOptions } from "@/server/vendors/vendor-inquiries";
+import { countVendorStat } from "@/server/vendors/vendor-stats";
 import { AVAILABILITY_MONTHS } from "@/lib/vendor-bookings";
 import { buttonClasses } from "@/components/ui/button";
 import { PRICE_BANDS, categoryLabel } from "@/lib/vendor-categories";
@@ -44,7 +45,19 @@ const digits = (phone: string) => phone.replace(/\D/g, "");
 export default async function VendorPage({ params }: { params: Params }) {
   const page = await getVendorPage((await params).slug);
   if (!page) notFound();
-  const { profile, imageIds, listed, ownerViewing, signedIn, availability, viewer } = page;
+  const {
+    profile,
+    imageIds,
+    listed,
+    ownerViewing,
+    operatorViewing,
+    signedIn,
+    availability,
+    viewer,
+  } = page;
+  // A view is someone else looking at the listed page (T-815), not its owner or staff
+  if (listed && !ownerViewing && !operatorViewing)
+    await countVendorStat("profileViews", [profile.id]);
 
   const region = regionName(profile.country, profile.region);
   const band = PRICE_BANDS.find(({ band }) => band === profile.priceBand);

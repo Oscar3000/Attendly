@@ -4,6 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { prisma } from "@/server/db/client";
 import { LEGAL } from "@/lib/legal";
+import { vendorStatsRepo } from "@/server/repositories/vendor-stats.repo";
 import { vendorRepo } from "@/server/repositories/vendor.repo";
 import { AppHeader } from "@/components/admin/app-header";
 import { ReduxProvider } from "@/store/ReduxProvider";
@@ -188,6 +189,25 @@ describe("the vendor pages", () => {
 
     expect(html).toContain('href="/vendors/mama-t-s-kitchen"');
     expect(html).not.toContain('aria-current="step"');
+  });
+
+  it("shows this month's numbers once the page has been published, not before (T-815)", async () => {
+    const user = await signIn();
+    await register(valid);
+    const profile = (await vendorRepo.getByUserId(user.id))!;
+    expect(renderToStaticMarkup(await VendorDashboardPage())).not.toContain("This month");
+
+    await vendorRepo.update(profile.id, { status: "PUBLISHED", publishedAt: new Date() });
+    await vendorStatsRepo.record("profileViews", [profile.id]);
+    await vendorStatsRepo.record("profileViews", [profile.id]);
+    await vendorStatsRepo.record("homepageImpressions", [profile.id]);
+
+    const html = renderToStaticMarkup(await VendorDashboardPage());
+    expect(html).toContain("This month");
+    expect(html).toMatch(/Profile views<\/dt><dd[^>]*>2</);
+    expect(html).toMatch(/Homepage impressions<\/dt><dd[^>]*>1</);
+    expect(html).toContain("Profile views, last 90 days");
+    expect(html).toContain("2 in all");
   });
 
   it("sends signed-out visitors to log in", async () => {
