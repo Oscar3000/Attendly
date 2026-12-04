@@ -5,6 +5,7 @@
  * may see is decided here, in publicVendorWhere()
  */
 import "server-only";
+import { createHash, randomBytes } from "node:crypto";
 import {
   Prisma,
   type EventType,
@@ -22,6 +23,9 @@ export type VendorProfile = VendorProfileRow;
 export type { VendorBusinessKind, VendorCategory, VendorStatus };
 
 export const VENDORS_PER_PAGE = 10;
+
+export const hashCalendarToken = (token: string) =>
+  createHash("sha256").update(token).digest("hex");
 
 // What the vendor fills in; id, userId, currency (from the country) and timestamps are managed here
 export interface VendorProfileInput {
@@ -301,6 +305,38 @@ export const vendorRepo = {
       if (isNotFound(error)) return undefined;
       throw error;
     }
+  },
+
+  /**
+   * Turns on the vendor's calendar feed (T-816), or replaces its link: the old link stops
+   * working. Returns the token for the vendor to copy; only its hash is kept
+   */
+  async newCalendarToken(id: string, now = new Date()): Promise<string> {
+    const token = randomBytes(32).toString("base64url");
+    await prisma.vendorProfile.update({
+      where: { id },
+      data: { calendarTokenHash: hashCalendarToken(token), calendarFeedCreatedAt: now },
+    });
+    return token;
+  },
+
+  async clearCalendarToken(id: string): Promise<void> {
+    await prisma.vendorProfile.update({
+      where: { id },
+      data: { calendarTokenHash: null, calendarFeedCreatedAt: null },
+    });
+  },
+
+  // The profile whose calendar feed this is, unless its owner is banned
+  async getByCalendarToken(token: string, now = new Date()): Promise<VendorProfile | undefined> {
+    return (
+      (await prisma.vendorProfile.findFirst({
+        where: {
+          calendarTokenHash: hashCalendarToken(token),
+          user: { OR: [{ banned: false }, { banned: null }, { banExpires: { lte: now } }] },
+        },
+      })) ?? undefined
+    );
   },
 
   /**

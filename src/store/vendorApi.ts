@@ -74,7 +74,6 @@ export interface OwnVendorProfile extends Omit<
   contactEmail: string | null;
 }
 
-// A gallery photo (T-805), cover first
 // A review from a vendor's page (T-817): about one of the author's events, or a hire outside
 // Attendly with its date and type
 export interface ReviewForm {
@@ -85,6 +84,15 @@ export interface ReviewForm {
   eventType: string;
 }
 
+// A new calendar feed link (T-816), only ever returned when made
+export interface CalendarFeedLink {
+  url: string;
+  // The same link as webcal:, which opens the calendar app
+  webcalUrl: string;
+  createdAt: string;
+}
+
+// A gallery photo (T-805), cover first
 export interface GalleryPhoto {
   id: string;
   url: string;
@@ -231,6 +239,13 @@ export const vendorApi = invitationApi.injectEndpoints({
     setVendorAvailability: builder.mutation<{ show: boolean }, boolean>({
       query: (show) => ({ url: "vendor/availability", method: "PUT", body: { show } }),
     }),
+    // The calendar feed (T-816): a new link replaces the old one
+    createCalendarFeed: builder.mutation<CalendarFeedLink, void>({
+      query: () => ({ url: "vendor/calendar-feed", method: "POST" }),
+    }),
+    deleteCalendarFeed: builder.mutation<{ on: false }, void>({
+      query: () => ({ url: "vendor/calendar-feed", method: "DELETE" }),
+    }),
     // Inquiries (T-811): the public form, and the vendor's inbox
     sendVendorInquiry: builder.mutation<{ sent: true }, { slug: string; inquiry: InquiryForm }>({
       query: ({ slug, inquiry }) => ({
@@ -312,6 +327,8 @@ export const {
   useUpdateVendorBookingMutation,
   useDeleteVendorBookingMutation,
   useSetVendorAvailabilityMutation,
+  useCreateCalendarFeedMutation,
+  useDeleteCalendarFeedMutation,
   useRespondToEventBookingMutation,
   useSendVendorInquiryMutation,
   useReportVendorListingMutation,

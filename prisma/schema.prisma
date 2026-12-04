@@ -365,75 +365,79 @@ enum VendorPlacementSource {
 
 // A vendor's listing (Phase 8, decided in docs/decisions/vendors.md). One per account
 model VendorProfile {
-  id                  String             @id @default(cuid())
-  userId              String             @unique
-  user                User               @relation("VendorOwner", fields: [userId], references: [id], onDelete: Cascade)
+  id                    String             @id @default(cuid())
+  userId                String             @unique
+  user                  User               @relation("VendorOwner", fields: [userId], references: [id], onDelete: Cascade)
   // Public URL segment, /vendors/[slug]; its own namespace, separate from events
-  slug                String             @unique
+  slug                  String             @unique
   // When the vendor changed the slug in the profile editor (T-804); they can do it once
-  slugChangedAt       DateTime?
-  businessName        String
-  businessKind        VendorBusinessKind
+  slugChangedAt         DateTime?
+  businessName          String
+  businessKind          VendorBusinessKind
   // REGISTERED only: normalised, e.g. RC1234567 (normalizeRegistrationNumber())
-  registrationNumber  String?
+  registrationNumber    String?
   // The primary category, where placements are usually sold; up to two secondary ones
   // (a CHECK constraint), never repeating the primary
-  category            VendorCategory
-  secondaryCategories VendorCategory[]   @default([])
+  category              VendorCategory
+  secondaryCategories   VendorCategory[]   @default([])
   // Free text for the long tail, e.g. "Small-chops"
-  specialty           String?
-  description         String             @default("")
+  specialty             String?
+  description           String             @default("")
   // ISO 3166-1 alpha-2, a supported country in src/lib/vendor-countries.ts
-  country             String
+  country               String
   // ISO 3166-2 code from that country's list, e.g. NG-LA
-  region              String
+  region                String
   // Free text, e.g. "Lagos, Ogun and destination weddings"
-  serviceArea         String?
+  serviceArea           String?
   // ISO 4217, from the country
-  currency            String
+  currency              String
   // 1-4 (a CHECK constraint), relative to the category: Budget, Mid-range, Premium, Luxury
-  priceBand           Int?
+  priceBand             Int?
   // Which event types they serve
-  eventTypes          EventType[]        @default([])
+  eventTypes            EventType[]        @default([])
   // E.164, e.g. +2348012345678
-  phone               String?
-  whatsapp            String?
-  website             String?
+  phone                 String?
+  whatsapp              String?
+  website               String?
   // Handle without @
-  instagram           String?
+  instagram             String?
   // Where inquiries go (the account email when empty); never shown publicly
-  contactEmail        String?
-  showPhonePublicly   Boolean            @default(false)
+  contactEmail          String?
+  showPhonePublicly     Boolean            @default(false)
   // Show which days are taken on the public page, next six months, no details (T-810)
-  showAvailability    Boolean            @default(false)
+  showAvailability      Boolean            @default(false)
+  // The calendar feed the vendor subscribes to (T-816): a SHA-256 of the token in
+  // /vendor-calendar/<token>/calendar.ics (shown once), and when it was made. Null when off
+  calendarTokenHash     String?            @unique
+  calendarFeedCreatedAt DateTime?
   // The terms the vendor accepted when registering (T-803): LEGAL.termsVersion, and when
-  termsVersion        String
-  termsAcceptedAt     DateTime
-  status              VendorStatus       @default(DRAFT)
+  termsVersion          String
+  termsAcceptedAt       DateTime
+  status                VendorStatus       @default(DRAFT)
   // When the vendor last submitted for review, or a reviewed change sent it back (T-806)
-  submittedAt         DateTime?
+  submittedAt           DateTime?
   // The operator's reason for the last rejection, shown to the vendor until they resubmit
-  rejectionReason     String?
+  rejectionReason       String?
   // Why an operator suspended the listing (T-813), shown to the vendor while it lasts
-  suspensionReason    String?
-  verifiedAt          DateTime?
-  verifiedByUserId    String?
-  verifiedBy          User?              @relation("VendorVerifier", fields: [verifiedByUserId], references: [id], onDelete: SetNull)
-  publishedAt         DateTime?
-  images              VendorImage[]
-  documents           VendorDocument[]
-  placements          VendorPlacement[]
-  placementOrders     PlacementOrder[]
-  bookings            VendorBooking[]
-  inquiries           VendorInquiry[]
+  suspensionReason      String?
+  verifiedAt            DateTime?
+  verifiedByUserId      String?
+  verifiedBy            User?              @relation("VendorVerifier", fields: [verifiedByUserId], references: [id], onDelete: SetNull)
+  publishedAt           DateTime?
+  images                VendorImage[]
+  documents             VendorDocument[]
+  placements            VendorPlacement[]
+  placementOrders       PlacementOrder[]
+  bookings              VendorBooking[]
+  inquiries             VendorInquiry[]
   // Events hosts attached this vendor to (T-812)
-  eventLinks          EventVendor[]
+  eventLinks            EventVendor[]
   // Reviews of this vendor (T-817)
-  reviews             VendorReview[]
+  reviews               VendorReview[]
   // Daily page views and impressions (T-815)
-  stats               VendorStatsDaily[]
-  createdAt           DateTime           @default(now())
-  updatedAt           DateTime           @updatedAt
+  stats                 VendorStatsDaily[]
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
 
   @@index([status, category])
   @@index([status, country])
