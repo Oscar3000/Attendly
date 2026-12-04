@@ -194,8 +194,6 @@ export function vendorAnsweredEmail(
   );
 }
 
-const CONSOLE_VENDOR_URL = (id: string) => absoluteUrl(`/dashboard/operator/vendors/${id}`);
-
 // To the vendor (T-813): their listing is off the directory, and why
 export function suspendedEmail(to: string, businessName: string, reason: string): Email {
   return linkEmail(
@@ -233,10 +231,12 @@ export function revokedEmail(to: string, businessName: string, reason: string): 
 }
 
 // To the staff who handle reports (T-813, until T-707's queue)
+const REPORT_URL = (id: string) => absoluteUrl(`/dashboard/operator/reports?id=${id}`);
+
 export function listingReportEmail(
   to: string,
   details: {
-    vendorId: string;
+    reportId: string;
     slug: string;
     businessName: string;
     reason: string;
@@ -255,7 +255,28 @@ export function listingReportEmail(
       details.reporterEmail
         ? `Reported by ${details.reporterEmail}; reply to this email to answer them.`
         : "Reported without an email address.",
-      `Review the listing: ${CONSOLE_VENDOR_URL(details.vendorId)}`,
+      `Resolve or dismiss it in the reports queue: ${REPORT_URL(details.reportId)}`,
+    ].join("\n\n"),
+  };
+}
+
+// The reporter, once an operator decided their report (T-707). The operator's note is staff
+// only: this says only whether anything was done
+export function reportDecidedEmail(
+  to: string,
+  businessName: string | null,
+  resolved: boolean,
+): Email {
+  const listing = businessName ? `the listing for ${businessName}` : "a vendor listing";
+  return {
+    to,
+    subject: "Your report to Attendly",
+    text: [
+      `Thanks for reporting ${listing}. We've looked into it.`,
+      resolved
+        ? "We've taken action on the listing. We don't share the details, but your report made a difference."
+        : "We didn't find anything against our vendor terms this time. If something new happens, report it again from the vendor's page.",
+      "The Attendly team",
     ].join("\n\n"),
   };
 }

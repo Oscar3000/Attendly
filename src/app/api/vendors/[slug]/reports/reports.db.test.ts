@@ -7,7 +7,7 @@ import { prisma } from "@/server/db/client";
 import type { Email } from "@/server/email/send-email";
 import { vendorRepo } from "@/server/repositories/vendor.repo";
 import { ReduxProvider } from "@/store/ReduxProvider";
-import { stubAuthEnv } from "../../../../../../tests/helpers/auth";
+import { sessionCookieFor, stubAuthEnv } from "../../../../../../tests/helpers/auth";
 import * as reports from "./route";
 import VendorPage from "../../../../vendors/[slug]/page";
 
@@ -65,21 +65,32 @@ const valid = {
   website: "",
 };
 
-const report = (body: unknown, slug = "mama-t") =>
+const report = (body: unknown, slug = "mama-t", cookie = "") =>
   reports.POST(
     new NextRequest(`http://localhost/api/vendors/${slug}/reports`, {
       method: "POST",
-      headers: { "x-real-ip": ip },
+      headers: { "x-real-ip": ip, ...(cookie ? { cookie } : {}) },
       body: JSON.stringify(body),
     }),
     { params: Promise.resolve({ slug }) },
   );
 
 describe("POST /api/vendors/[slug]/reports", () => {
-  it("emails every staff member who resolves reports, with Reply-To the reporter", async () => {
+  it("stores the report for the queue and emails every staff member who resolves reports, with Reply-To the reporter", async () => {
     const profile = await vendor();
 
     expect((await report(valid)).status).toBe(201);
+
+    const stored = await prisma.report.findFirstOrThrow();
+    expect(stored).toMatchObject({
+      targetType: "VENDOR",
+      targetId: profile.id,
+      reason: "STOLEN_PHOTOS",
+      details: valid.details,
+      reporterEmail: "watcher@example.com",
+      reporterUserId: null,
+      status: "NEW",
+    });
 
     expect(outbox.map(({ to }) => to).sort()).toEqual([
       "admin@example.com",
@@ -92,12 +103,21 @@ describe("POST /api/vendors/[slug]/reports", () => {
     });
     expect(outbox[0]!.text).toContain("The photos are someone else's");
     expect(outbox[0]!.text).toContain("Lumen Studios' gallery");
-    expect(outbox[0]!.text).toContain(`/dashboard/operator/vendors/${profile.id}`);
+    expect(outbox[0]!.text).toContain(`/dashboard/operator/reports?id=${stored.id}`);
+  });
+
+  it("records a signed-in reporter's account", async () => {
+    await vendor();
+    const cookie = await sessionCookieFor("signed-in@example.com");
+    expect((await report(valid, "mama-t", cookie)).status).toBe(201);
+    const user = await prisma.user.findUniqueOrThrow({ where: { email: "signed-in@example.com" } });
+    expect((await prisma.report.findFirstOrThrow()).reporterUserId).toBe(user.id);
   });
 
   it("takes an anonymous report", async () => {
     await vendor();
     expect((await report({ ...valid, email: "" })).status).toBe(201);
+    expect((await prisma.report.findFirstOrThrow()).reporterEmail).toBeNull();
     expect(outbox[0]).not.toHaveProperty("replyTo");
     expect(outbox[0]!.text).toContain("without an email address");
   });
@@ -106,12 +126,14 @@ describe("POST /api/vendors/[slug]/reports", () => {
     await vendor();
     expect((await report({ ...valid, website: "spam" })).status).toBe(201);
     expect(outbox).toEqual([]);
+    expect(await prisma.report.count()).toBe(0);
   });
 
   it("is a 404 for a listing that isn't public", async () => {
     await vendor("SUSPENDED");
     expect((await report(valid)).status).toBe(404);
     expect(outbox).toEqual([]);
+    expect(await prisma.report.count()).toBe(0);
   });
 
   it.each([

@@ -12,8 +12,20 @@ export const REPORT_REASONS = [
 
 export type ReportReason = (typeof REPORT_REASONS)[number]["value"];
 
-export const reportReasonLabel = (value: ReportReason): string =>
+// Keeps a stored reason it doesn't know (from a later list) as it is
+export const reportReasonLabel = (value: string): string =>
   REPORT_REASONS.find((reason) => reason.value === value)?.label ?? value;
 
 export const REPORT_DETAILS_MIN = 10;
 export const REPORT_DETAILS_MAX = 1000;
+
+// The operators' queue (T-707): what each status reads as, and the note an operator leaves
+export const REPORT_STATUS_LABELS = {
+  NEW: "New",
+  RESOLVED: "Resolved",
+  DISMISSED: "Dismissed",
+} as const;
+
+export type ReportStatusValue = keyof typeof REPORT_STATUS_LABELS;
+
+export const REPORT_RESOLUTION_MAX = 500;

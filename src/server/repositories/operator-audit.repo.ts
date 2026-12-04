@@ -107,7 +107,7 @@ export const operatorAuditRepo = {
 };
 
 // The console page a row's target opens, or null while that kind of target has no page
-// (vendors, placements, reviews and reports come with Phase 8 and T-707)
+// (reviews come with T-817)
 export function auditTargetHref(row: Pick<AuditRow, "targetType" | "targetId" | "action">) {
   switch (row.targetType) {
     case "USER":
@@ -122,6 +122,8 @@ export function auditTargetHref(row: Pick<AuditRow, "targetType" | "targetId" | 
     case "PLACEMENT":
       // A cancelled placement's row is gone; the page lists what's there, by month (T-809)
       return "/dashboard/operator/placements";
+    case "REPORT":
+      return `/dashboard/operator/reports?id=${row.targetId}`;
     default:
       return null;
   }

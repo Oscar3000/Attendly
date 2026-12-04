@@ -167,7 +167,7 @@ describe("filtering", () => {
 });
 
 describe("auditTargetHref", () => {
-  it("opens accounts, the Staff page for invites, and the Placements page", () => {
+  it("opens accounts, the Staff page for invites, the Placements page and a report", () => {
     expect(auditTargetHref({ targetType: "USER", targetId: "u1", action: "user.ban" })).toBe(
       "/dashboard/operator/users/u1",
     );
@@ -183,6 +183,10 @@ describe("auditTargetHref", () => {
     ).toBe("/dashboard/operator/placements");
     expect(
       auditTargetHref({ targetType: "REPORT", targetId: "r1", action: "report.resolve" }),
+    ).toBe("/dashboard/operator/reports?id=r1");
+    // Reviews have no page until T-817
+    expect(
+      auditTargetHref({ targetType: "REVIEW", targetId: "v1", action: "review.hide" }),
     ).toBeNull();
   });
 });
