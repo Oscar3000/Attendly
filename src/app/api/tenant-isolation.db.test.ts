@@ -81,6 +81,8 @@ const ROUTE_POLICY: Record<
   // Answering a host's event (T-812); event-vendors.db.test.ts attacks another vendor's booking
   "/api/vendor/bookings/[id]/respond": { POST: "victim" },
   "/api/vendor/availability": { PUT: "victim" },
+  // The caller's own calendar feed link (T-816); an account without a profile gets a 404
+  "/api/vendor/calendar-feed": { POST: "victim", DELETE: "victim" },
   // The caller's own inquiries (T-811); inquiries.db.test.ts attacks another vendor's
   "/api/vendor/inquiries/[id]": { PATCH: "victim" },
   "/api/vendor/inquiries/[id]/booking": { POST: "victim" },

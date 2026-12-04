@@ -32,6 +32,7 @@ import {
   type VendorBookingInfo,
 } from "@/store/vendorApi";
 import { BookingForm } from "./booking-form";
+import { CalendarFeedCard } from "./calendar-feed-card";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -76,6 +77,8 @@ interface VendorCalendarProps {
   timeZone: string;
   timeZones: string[];
   showAvailability: boolean;
+  // When the calendar feed's link was made (T-816), or null while it's off
+  feedCreatedAt: string | null;
 }
 
 /**
@@ -88,6 +91,7 @@ export function VendorCalendar({
   timeZone,
   timeZones,
   showAvailability,
+  feedCreatedAt,
 }: VendorCalendarProps) {
   const [month, setMonth] = useState(monthOf(today));
   const [selectedId, setSelectedId] = useState<string>();
@@ -504,6 +508,8 @@ export function VendorCalendar({
               className="size-5.5 shrink-0 accent-ink"
             />
           </label>
+
+          <CalendarFeedCard createdAt={feedCreatedAt} timeZone={timeZone} />
         </div>
       </div>
 

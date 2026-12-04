@@ -93,4 +93,13 @@ export const vendorBookingRepo = {
     );
     return [...days].sort();
   },
+
+  // The vendor's calendar feed (T-816): CONFIRMED and TENTATIVE bookings that end after `since`
+  async listForFeed(vendorId: string, since: Date, limit: number): Promise<VendorBooking[]> {
+    return prisma.vendorBooking.findMany({
+      where: { vendorId, status: { in: [...TAKEN_STATUSES] }, endsAt: { gt: since } },
+      orderBy: [{ startsAt: "asc" }, { id: "asc" }],
+      take: limit,
+    });
+  },
 };
