@@ -5,7 +5,7 @@ import { requireVendorProfile } from "@/server/vendors/require-vendor-profile";
 import { placementBankDetails } from "@/server/vendors/placement-orders";
 import { PLACEABLE, placementOrderRepo } from "@/server/repositories/placement-order.repo";
 import { placementRepo } from "@/server/repositories/placement.repo";
-import { vendorInquiryRepo } from "@/server/repositories/vendor-inquiry.repo";
+import { vendorStatsRepo } from "@/server/repositories/vendor-stats.repo";
 import { VendorNav } from "@/components/vendor/vendor-nav";
 import { buttonClasses } from "@/components/ui/button";
 import { categoryLabel, isPlaceableCategory } from "@/lib/vendor-categories";
@@ -14,12 +14,12 @@ import { describeMonths, formatMoney, placementPrice } from "@/lib/placement-pri
 import { PLACEMENT_TIME_ZONE } from "@/lib/placement-months";
 import { formatEventDate, formatEventDateShort } from "@/lib/timezones";
 import { LEGAL } from "@/lib/legal";
+import { addDays } from "@/lib/vendor-bookings";
+import { statsDayOf, totalsOf } from "@/lib/vendor-stats";
 import { cn } from "@/lib/utils";
 import { CancelOrderButton, OrderForm } from "./order-form";
 
 export const metadata: Metadata = { title: "Promote · Attendly" };
-
-const DAY = 86_400_000;
 
 const STATUS_LABEL: Record<PlacementOrder["status"], string> = {
   AWAITING_PAYMENT: "Awaiting payment",
@@ -40,13 +40,15 @@ export default async function VendorPromotePage() {
   const placeable = PLACEABLE.includes(profile.status);
   const categories = [profile.category, ...profile.secondaryCategories].filter(isPlaceableCategory);
 
-  const [covered, counts, orders, openOrder, inquiries] = await Promise.all([
+  const today = statsDayOf(now);
+  const [covered, counts, orders, openOrder, last30] = await Promise.all([
     placementOrderRepo.coveredByCategory(profile.id, now),
     placementRepo.activeCounts(now),
     placementOrderRepo.listForVendor(profile.id),
     placementOrderRepo.openForVendor(profile.id, now),
-    vendorInquiryRepo.countSince(profile.id, new Date(now.getTime() - 30 * DAY)),
+    vendorStatsRepo.daily(profile.id, addDays(today, -29), today),
   ]);
+  const numbers = totalsOf(last30);
   const vendorsNow = (category: string) =>
     counts.find((count) => count.category === category)?.vendors ?? 0;
   const day = (date: Date) => formatEventDate(date, PLACEMENT_TIME_ZONE);
@@ -235,11 +237,19 @@ export default async function VendorPromotePage() {
               <h2 id="numbers-heading" className="font-semibold">
                 Your last 30 days
               </h2>
-              <p className="mt-2 font-display text-4xl font-extrabold">{inquiries}</p>
-              <p className="text-slate">{inquiries === 1 ? "inquiry" : "inquiries"} from hosts</p>
-              <p className="mt-3 text-sm text-slate">
-                Page views and homepage impressions are coming.
-              </p>
+              <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-3">
+                {[
+                  ["Profile views", numbers.profileViews],
+                  ["Homepage impressions", numbers.homepageImpressions],
+                  ["Directory impressions", numbers.directoryImpressions],
+                  ["Inquiries from hosts", numbers.inquiries],
+                ].map(([label, value]) => (
+                  <div key={label}>
+                    <dt className="text-sm text-slate">{label}</dt>
+                    <dd className="font-display text-3xl font-extrabold">{value}</dd>
+                  </div>
+                ))}
+              </dl>
             </section>
 
             <section aria-labelledby="yours-heading" className="rounded-[22px] bg-card p-6">

@@ -27,6 +27,8 @@ export interface VendorPage {
   listed: boolean;
   // The signed-in owner, who gets a link to edit
   ownerViewing: boolean;
+  // Attendly staff, whose visits aren't counted as views (T-815)
+  operatorViewing: boolean;
   signedIn: boolean;
   // Who's looking, to fill in the inquiry form (T-811)
   viewer: { id: string; name: string; email: string } | null;
@@ -52,6 +54,7 @@ export const getVendorPage = cache(async (slug: string): Promise<VendorPage | un
     imageIds,
     listed,
     ownerViewing,
+    operatorViewing: viewer?.isOperator ?? false,
     signedIn: user !== null,
     viewer: user && { id: user.id, name: user.name, email: user.email },
     availability: profile.showAvailability ? await availabilityOf(profile) : null,

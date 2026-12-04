@@ -41,40 +41,40 @@ enum RsvpStatus {
 }
 
 model User {
-  id                String            @id
-  name              String
-  email             String
-  emailVerified     Boolean           @default(false)
-  image             String?
-  createdAt         DateTime          @default(now())
-  updatedAt         DateTime          @updatedAt
+  id                       String            @id
+  name                     String
+  email                    String
+  emailVerified            Boolean           @default(false)
+  image                    String?
+  createdAt                DateTime          @default(now())
+  updatedAt                DateTime          @updatedAt
   // Better Auth admin plugin (T-701): "user" for every account, or a staff role (owner,
   // admin, support) from src/lib/operator-roles.ts. Null on accounts made before T-701 = "user"
-  role              String?
-  banned            Boolean?          @default(false)
-  banReason         String?
-  banExpires        DateTime?
-  sessions          Session[]
-  accounts          Account[]
-  events            Event[]
-  checkIns          CheckIn[]
+  role                     String?
+  banned                   Boolean?          @default(false)
+  banReason                String?
+  banExpires               DateTime?
+  sessions                 Session[]
+  accounts                 Account[]
+  events                   Event[]
+  checkIns                 CheckIn[]
   // Audit rows this account wrote as an operator (T-702); they outlive the account
-  operatorActions   OperatorAction[]
+  operatorActions          OperatorAction[]
   // Staff invites this account sent as an owner (T-704)
-  staffInvites      StaffInvite[]
+  staffInvites             StaffInvite[]
   // The account's vendor listing (Phase 8), at most one. Deleting the account deletes it with its
   // images, documents and placements
-  vendorProfile     VendorProfile?    @relation("VendorOwner")
+  vendorProfile            VendorProfile?    @relation("VendorOwner")
   // Listings this account approved as an operator (T-806), and placements it created (T-809)
-  verifiedVendors   VendorProfile[]   @relation("VendorVerifier")
-  createdPlacements VendorPlacement[]
+  verifiedVendors          VendorProfile[]   @relation("VendorVerifier")
+  createdPlacements        VendorPlacement[]
   // Placement orders this account confirmed as paid, as an operator (T-814a)
   confirmedPlacementOrders PlacementOrder[]
   // Inquiries this account sent to vendors while signed in (T-811)
-  sentInquiries     VendorInquiry[]
+  sentInquiries            VendorInquiry[]
   // Reports this account made while signed in, and those it decided as an operator (T-707)
-  reportsMade       Report[]          @relation("ReportReporter")
-  reportsDecided    Report[]          @relation("ReportDecider")
+  reportsMade              Report[]          @relation("ReportReporter")
+  reportsDecided           Report[]          @relation("ReportDecider")
 
   @@unique([email])
   @@map("users")
@@ -427,6 +427,8 @@ model VendorProfile {
   inquiries           VendorInquiry[]
   // Events hosts attached this vendor to (T-812)
   eventLinks          EventVendor[]
+  // Daily page views and impressions (T-815)
+  stats               VendorStatsDaily[]
   createdAt           DateTime           @default(now())
   updatedAt           DateTime           @updatedAt
 
@@ -692,4 +694,21 @@ model Report {
   @@index([status, createdAt])
   @@index([targetType, targetId])
   @@map("reports")
+}
+
+// A vendor's numbers for one day (T-815), counted by the server-rendered pages that show them,
+// with no third-party script. `day` is the date on Lagos time, like placement months.
+// Inquiries aren't counted here: they're read from vendor_inquiries
+model VendorStatsDaily {
+  vendorId             String
+  vendor               VendorProfile @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  day                  DateTime      @db.Date
+  // Visits to /vendors/[slug], not counting the owner, operators or bots
+  profileViews         Int           @default(0)
+  // Renders of the landing page's vendor section and of a /vendors page listing them
+  homepageImpressions  Int           @default(0)
+  directoryImpressions Int           @default(0)
+
+  @@id([vendorId, day])
+  @@map("vendor_stats_daily")
 }

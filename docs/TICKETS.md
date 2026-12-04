@@ -905,7 +905,7 @@ It is built in two halves. **The foundation (T-701 to T-703) comes before vendor
 - **Depends on:** T-702, T-703
 - **Files:** ~5
 
-### ✅ T-706 · Platform overview · S (#95)
+### ✅ T-706 · Platform overview · S (#95, #111)
 
 The Overview page gets numbers for the last 30 days against the 30 before: sign-ups, events created, invitations sent, replies, check-ins, vendor profiles by status, inquiries, active placements and placement revenue. Server-rendered from the repositories, no third-party script; charts are CSS bars, no chart library. Product analytics for behaviour (T-1008) is a separate concern.
 
@@ -913,7 +913,7 @@ The Overview page gets numbers for the last 30 days against the 30 before: sign-
 - **Files:** ~6
 - **As built:** in two PRs. The first (#95) put sign-ups, events, invitations, replies (from `Invitation.respondedAt`, added for this) and check-ins on the Overview as `MetricTile`s. The second, after Phase 8, adds inquiries (by when they were sent) and placement revenue (PAID orders' `amount` by `paidAt`, a tile per currency, formatted with `formatMoney()`; refunds are bank transfers noted in the audit log, so they aren't taken off) as tiles, and a "Vendors now" row with two states rather than periods: profiles by status, each linking to `/dashboard/operator/vendors?status=`, and placements running now (paid, free, and the vendors they cover), linking to Placements. All in `platformMetricsRepo` (`overview()`, `placementRevenue()`, `vendorsByStatus()`, `activePlacements()`); every role sees them.
 
-### ✅ T-707 · Reports queue · S
+### ✅ T-707 · Reports queue · S (#112)
 
 A `Report` table (reporterUserId?, reporterEmail, targetType, targetId, reason, status NEW | RESOLVED | DISMISSED, resolution?, createdAt) replacing the email from "Report this listing" (T-813), with a queue at `/dashboard/operator/reports` that links to the target and offers the matching action (suspend the vendor, hide the review). Resolving is audited; the reporter gets a short email.
 
@@ -1113,12 +1113,13 @@ Split from T-814 because there's no payment provider yet (T-1101, T-1103): every
 - **Depends on:** T-1103, T-814a
 - **Files:** ~6
 
-### T-815 · Vendor metrics: views, impressions, inquiries · S
+### ✅ T-815 · Vendor metrics: views, impressions, inquiries · S
 
 Daily counters per vendor (`vendor_stats_daily`: vendorId, day, profileViews, homepageImpressions, directoryImpressions, inquiries) incremented from the server-rendered pages, with no third-party script. A small "This month" card on the vendor dashboard and a 90-day sparkline. These are the numbers that sell T-814a's placements; the promote page shows inquiries only until this lands.
 
 - **Depends on:** T-808, T-809
 - **Files:** ~8
+- **As built:** migration `20261207120000_add_vendor_stats_daily`: `VendorStatsDaily` (`vendor_stats_daily`, keyed on `(vendorId, day)`, cascade with the profile) with `profileViews`, `homepageImpressions` and `directoryImpressions`. `day` is the date on Lagos time, like placement months (`STATS_TIME_ZONE` in `src/lib/vendor-stats.ts`). Inquiries have no column: they're read from `vendor_inquiries` by the Lagos day they were sent, so there's one source of truth and the history before this ticket counts. `countVendorStat(metric, vendorIds)` (`src/server/vendors/vendor-stats.ts`) is called while a page renders and writes with Next's `after()`, once the response is sent, so a failed write is logged and never breaks the page; `vendorStatsRepo.record()` is one `INSERT ... ON CONFLICT` for every vendor shown, skipping one deleted meanwhile. Not counted: bots, link previews and scripts by user agent (a missing one included, `isLikelyBot()`), prefetches (`isPrefetch()`), and on `/vendors/[slug]` the owner and operators. Every render counts; there's no cookie, so a visitor reloading counts twice. Impressions: the landing page counts every vendor it sends to the section (all are in the All tab, or the newest shown), `/vendors` every vendor on the page of results. The vendor dashboard shows a "This month" card (views, both impressions and inquiries this month so far) with a 90-day sparkline of daily profile views (CSS bars, the day and value on hover, a sentence for screen readers) once the profile has been published. The promote page's "Your last 30 days" shows the four numbers instead of inquiries only; `vendorInquiryRepo.countSince()` went with it.
 
 ### T-816 · ICS feed for the vendor calendar · S
 

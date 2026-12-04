@@ -3,6 +3,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { getSessionCookie } from "better-auth/cookies";
 import { vendorRepo } from "@/server/repositories/vendor.repo";
+import { countVendorStat } from "@/server/vendors/vendor-stats";
 import { SiteHeader } from "@/components/vendors/site-header";
 import { VendorCardView } from "@/components/vendors/vendor-card";
 import { buttonClasses } from "@/components/ui/button";
@@ -66,6 +67,11 @@ export default async function VendorDirectoryPage({
   const query = parseDirectoryQuery(await searchParams);
   const signedIn = getSessionCookie(await headers()) !== null;
   const result = await vendorRepo.list(query, query.page);
+  // Everyone on this page of results was shown (T-815)
+  await countVendorStat(
+    "directoryImpressions",
+    result.vendors.map(({ id }) => id),
+  );
   const country = vendorCountry(query.country ?? DEFAULT_VENDOR_COUNTRY);
   const heading = describe(query);
 
