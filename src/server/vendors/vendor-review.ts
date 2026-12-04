@@ -4,7 +4,6 @@
  * their own business: another operator must
  */
 import "server-only";
-import { prisma } from "@/server/db/client";
 import type { Operator } from "@/server/auth/require-operator";
 import { vendorDocumentRepo } from "@/server/repositories/vendor-document.repo";
 import { vendorRepo } from "@/server/repositories/vendor.repo";
@@ -28,15 +27,12 @@ export async function reviewVendor(
   // Someone else decided first, or the vendor changed it meanwhile
   if (!decided) return { ok: false, error: "decided" };
 
-  const owner = await prisma.user.findUnique({
-    where: { id: profile.userId },
-    select: { email: true },
-  });
-  if (owner) {
+  const ownerEmail = await vendorRepo.ownerEmail(profile.userId);
+  if (ownerEmail) {
     await sendVendorEmails(
       decision.approve
-        ? verifiedEmail(owner.email, decided.profile.businessName)
-        : rejectedEmail(owner.email, decided.profile.businessName, decision.reason),
+        ? verifiedEmail(ownerEmail, decided.profile.businessName)
+        : rejectedEmail(ownerEmail, decided.profile.businessName, decision.reason),
     );
   }
   return { ok: true };

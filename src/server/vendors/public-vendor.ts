@@ -28,6 +28,8 @@ export interface VendorPage {
   // The signed-in owner, who gets a link to edit
   ownerViewing: boolean;
   signedIn: boolean;
+  // Who's looking, to fill in the inquiry form (T-811)
+  viewer: { id: string; name: string; email: string } | null;
   // Taken dates ahead, when the vendor shows them (T-810); null when they don't
   availability: { today: string; takenDays: string[] } | null;
 }
@@ -51,6 +53,7 @@ export const getVendorPage = cache(async (slug: string): Promise<VendorPage | un
     listed,
     ownerViewing,
     signedIn: user !== null,
+    viewer: user && { id: user.id, name: user.name, email: user.email },
     availability: profile.showAvailability ? await availabilityOf(profile) : null,
   };
 });

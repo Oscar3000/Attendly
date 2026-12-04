@@ -68,6 +68,8 @@ model User {
   // Listings this account approved as an operator (T-806), and placements it created (T-809)
   verifiedVendors   VendorProfile[]   @relation("VendorVerifier")
   createdPlacements VendorPlacement[]
+  // Inquiries this account sent to vendors while signed in (T-811)
+  sentInquiries     VendorInquiry[]
 
   @@unique([email])
   @@map("users")
@@ -125,47 +127,49 @@ model Verification {
 
 // An event a host runs (wedding, birthday...). Invitations move onto events in T-302 – T-304
 model Event {
-  id             String          @id @default(cuid())
+  id              String          @id @default(cuid())
   // Deleting the owner's account deletes their events
-  ownerId        String
-  owner          User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  ownerId         String
+  owner           User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   // Public URL segment for the event page (/e/[slug], T-403)
-  slug           String          @unique
-  type           EventType
-  title          String
+  slug            String          @unique
+  type            EventType
+  title           String
   // When the event starts, stored in UTC; timezone is the IANA zone to display it in
-  date           DateTime
-  timezone       String
+  date            DateTime
+  timezone        String
   // Optional so an event can be created before the venue is settled
-  venueName      String?
-  venueAddress   String?
-  rsvpDeadline   DateTime?
+  venueName       String?
+  venueAddress    String?
+  rsvpDeadline    DateTime?
   // Content for the public event page (T-403); all optional so a new event works without them
   // Shown in the hero, e.g. "Pamela & Oscar"; the title is used when empty
-  hostNames      String?
+  hostNames       String?
   // The line above the names, e.g. "Solemnly request your presence..."; empty uses the event type's wording (T-407)
-  headline       String?
+  headline        String?
   // A short line under the names
-  tagline        String?
+  tagline         String?
   // [{ name, detail? }], see src/lib/event-content.ts; [] when unset
-  familyLines    Json            @default("[]")
-  dressCode      String?
+  familyLines     Json            @default("[]")
+  dressCode       String?
   // Colours of the day, [{ name, hex }]; [] when unset
-  colorPalette   Json            @default("[]")
-  coverImageUrl  String?
+  colorPalette    Json            @default("[]")
+  coverImageUrl   String?
   // Free text for anything else, e.g. a church service before the reception
-  notes          String?
+  notes           String?
   // Theme preset id for the event page (T-405): colours and fonts, see src/lib/themes.ts.
   // Unknown ids read as the default
-  theme          String          @default("terracotta")
-  invitations    Invitation[]
-  images         EventImage[]
-  checkIns       CheckIn[]
-  doorLinks      DoorLink[]
+  theme           String          @default("terracotta")
+  invitations     Invitation[]
+  images          EventImage[]
+  checkIns        CheckIn[]
+  doorLinks       DoorLink[]
   // Vendors' calendar entries for this event (T-812 links them); deleting the event keeps them
-  vendorBookings VendorBooking[]
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
+  vendorBookings  VendorBooking[]
+  // Inquiries a host sent about this event (T-811)
+  vendorInquiries VendorInquiry[]
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
 
   @@index([ownerId])
   @@map("events")
@@ -410,6 +414,7 @@ model VendorProfile {
   documents           VendorDocument[]
   placements          VendorPlacement[]
   bookings            VendorBooking[]
+  inquiries           VendorInquiry[]
   createdAt           DateTime           @default(now())
   updatedAt           DateTime           @updatedAt
 
@@ -503,10 +508,54 @@ model VendorBooking {
   status    VendorBookingStatus @default(CONFIRMED)
   // Private to the vendor
   notes     String?
+  // The inquiry it was added from (T-811), once per inquiry
+  inquiryId String?             @unique
+  inquiry   VendorInquiry?      @relation(fields: [inquiryId], references: [id], onDelete: SetNull)
   createdAt DateTime            @default(now())
   updatedAt DateTime            @updatedAt
 
   @@index([vendorId, startsAt])
   @@index([eventId])
   @@map("vendor_bookings")
+}
+
+enum VendorInquiryStatus {
+  NEW
+  REPLIED
+  ARCHIVED
+
+  @@map("vendor_inquiry_status")
+}
+
+// A host's message to a vendor (T-811), sent from the vendor's page and relayed by email.
+// The vendor replies by email or WhatsApp; this row is their record of it
+model VendorInquiry {
+  id         String              @id @default(cuid())
+  vendorId   String
+  vendor     VendorProfile       @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  // The sender's Attendly event, when they picked one; its details are copied below
+  eventId    String?
+  event      Event?              @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  // The sender's account, when they were signed in
+  fromUserId String?
+  fromUser   User?               @relation(fields: [fromUserId], references: [id], onDelete: SetNull)
+  name       String
+  email      String
+  // E.164; WhatsApp is how most vendors reply
+  phone      String?
+  // The day of the event, no time
+  eventDate  DateTime?           @db.Date
+  venue      String?
+  // About how many guests
+  guests     Int?
+  message    String
+  status     VendorInquiryStatus @default(NEW)
+  createdAt  DateTime            @default(now())
+  updatedAt  DateTime            @updatedAt
+  booking    VendorBooking?
+
+  @@index([vendorId, status])
+  @@index([eventId])
+  @@index([fromUserId])
+  @@map("vendor_inquiries")
 }

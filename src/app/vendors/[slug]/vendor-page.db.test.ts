@@ -1,8 +1,10 @@
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VendorStatus } from "@prisma/client";
 import { prisma } from "@/server/db/client";
 import { vendorRepo, type VendorProfileInput } from "@/server/repositories/vendor.repo";
+import { ReduxProvider } from "@/store/ReduxProvider";
 import { sessionCookieFor, stubAuthEnv } from "../../../../tests/helpers/auth";
 import VendorPage, { generateMetadata } from "./page";
 import OpengraphImage from "./opengraph-image";
@@ -80,7 +82,9 @@ async function vendor({
 }
 
 const params = (slug = "lumen-studios") => ({ params: Promise.resolve({ slug }) });
-const render = async (slug?: string) => renderToStaticMarkup(await VendorPage(params(slug)));
+// The root layout provides the store the inquiry form (T-811) uses
+const render = async (slug?: string) =>
+  renderToStaticMarkup(createElement(ReduxProvider, null, await VendorPage(params(slug))));
 const digestOf = (promise: Promise<unknown>) =>
   promise.then(
     () => "resolved",

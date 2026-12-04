@@ -4,6 +4,7 @@
  */
 import type { VendorStatus } from "@prisma/client";
 import type { BookingStatus } from "@/lib/vendor-bookings";
+import type { InquiryStatus } from "@/lib/vendor-inquiries";
 import type { VendorCategory } from "@/lib/vendor-categories";
 import type { VendorBusinessKind, VendorDocumentKind } from "@/lib/vendor-countries";
 import type { CreateEventForm } from "./eventInvitationApi";
@@ -119,6 +120,19 @@ export interface BookingSaved {
   sameDay: { id: string; title: string; status: BookingStatus }[];
 }
 
+// The inquiry form on a vendor's page (T-811), as sent
+export interface InquiryForm {
+  name: string;
+  email: string;
+  phone: string;
+  eventDate: string;
+  venue: string;
+  guests: string;
+  message: string;
+  eventId: string;
+  website: string;
+}
+
 export const vendorApi = invitationApi.injectEndpoints({
   endpoints: (builder) => ({
     createVendor: builder.mutation<{ vendor: { id: string; slug: string } }, CreateVendorForm>({
@@ -190,6 +204,28 @@ export const vendorApi = invitationApi.injectEndpoints({
     setVendorAvailability: builder.mutation<{ show: boolean }, boolean>({
       query: (show) => ({ url: "vendor/availability", method: "PUT", body: { show } }),
     }),
+    // Inquiries (T-811): the public form, and the vendor's inbox
+    sendVendorInquiry: builder.mutation<{ sent: true }, { slug: string; inquiry: InquiryForm }>({
+      query: ({ slug, inquiry }) => ({
+        url: `vendors/${encodeURIComponent(slug)}/inquiries`,
+        method: "POST",
+        body: inquiry,
+      }),
+    }),
+    setInquiryStatus: builder.mutation<unknown, { id: string; status: InquiryStatus }>({
+      query: ({ id, status }) => ({
+        url: `vendor/inquiries/${encodeURIComponent(id)}`,
+        method: "PATCH",
+        body: { status },
+      }),
+    }),
+    addInquiryToCalendar: builder.mutation<{ bookingId: string; created: boolean }, string>({
+      query: (id) => ({
+        url: `vendor/inquiries/${encodeURIComponent(id)}/booking`,
+        method: "POST",
+      }),
+      invalidatesTags: ["VendorBookings"],
+    }),
     setVendorPublished: builder.mutation<{ vendor: OwnVendorProfile }, boolean>({
       query: (published) => ({
         url: "vendor/profile/publish",
@@ -214,4 +250,7 @@ export const {
   useUpdateVendorBookingMutation,
   useDeleteVendorBookingMutation,
   useSetVendorAvailabilityMutation,
+  useSendVendorInquiryMutation,
+  useSetInquiryStatusMutation,
+  useAddInquiryToCalendarMutation,
 } = vendorApi;

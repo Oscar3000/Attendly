@@ -1,7 +1,8 @@
 /**
- * Failed-attempt rate limiting (fixed window)
- * Only failures count and a success clears the counter, so guests sharing one venue IP
- * aren't locked out by each other's correct PINs
+ * Rate limiting (fixed window)
+ * createFailureLimiter counts only failures and a success clears the counter, so guests sharing
+ * one venue IP aren't locked out by each other's correct PINs. createRequestLimiter counts every
+ * request, for forms that send something (vendor inquiries, T-811)
  * The default store is in memory (one app instance); implement RateLimitStore with a shared
  * store such as Redis before running more than one instance
  */
@@ -95,6 +96,32 @@ export function createFailureLimiter({
     },
     async reset(key: string): Promise<void> {
       await store.reset(keyFor(key));
+    },
+  };
+}
+
+interface RequestLimiterOptions {
+  name: string;
+  max: number;
+  windowMs: number;
+  store?: RateLimitStore;
+}
+
+export function createRequestLimiter({
+  name,
+  max,
+  windowMs,
+  store = createMemoryStore(),
+}: RequestLimiterOptions) {
+  return {
+    // Counts this request; throws 429 (with Retry-After) once more than `max` came in the window
+    async consume(key: string): Promise<void> {
+      const window = await store.increment(`${name}:${key}`, windowMs);
+      if (window.count > max) {
+        throw new TooManyRequestsError(
+          Math.max(1, Math.ceil((window.resetAt - Date.now()) / 1000)),
+        );
+      }
     },
   };
 }

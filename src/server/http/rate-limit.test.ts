@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { TooManyRequestsError } from "./errors";
-import { createFailureLimiter, createMemoryStore, getClientIp } from "./rate-limit";
+import {
+  createFailureLimiter,
+  createMemoryStore,
+  createRequestLimiter,
+  getClientIp,
+} from "./rate-limit";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -81,5 +86,15 @@ describe("getClientIp", () => {
 
   it("falls back to a shared bucket when no proxy headers are present", () => {
     expect(getClientIp(request({}))).toBe("unknown");
+  });
+});
+
+describe("createRequestLimiter", () => {
+  it("counts every request and refuses past the limit, per key", async () => {
+    const limiter = createRequestLimiter({ name: "test", max: 2, windowMs: 60_000 });
+    await limiter.consume("a");
+    await limiter.consume("a");
+    await expect(limiter.consume("a")).rejects.toMatchObject({ status: 429 });
+    await expect(limiter.consume("b")).resolves.toBeUndefined();
   });
 });
