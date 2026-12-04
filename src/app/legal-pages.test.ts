@@ -37,3 +37,11 @@ describe("the privacy policy", () => {
       expect(html).toContain(`id="${id}"`);
   });
 });
+
+describe("the terms", () => {
+  it("have the vendor section the vendor sign-up form links to (T-813)", () => {
+    const html = renderToStaticMarkup(TermsPage());
+    expect(html).toContain('id="vendors"');
+    expect(html).toContain("never see an event&#x27;s guest list");
+  });
+});

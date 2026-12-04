@@ -229,6 +229,17 @@ export const vendorApi = invitationApi.injectEndpoints({
         body: inquiry,
       }),
     }),
+    // "Report this listing" (T-813)
+    reportVendorListing: builder.mutation<
+      { sent: true },
+      { slug: string; report: { reason: string; details: string; email: string; website: string } }
+    >({
+      query: ({ slug, report }) => ({
+        url: `vendors/${encodeURIComponent(slug)}/reports`,
+        method: "POST",
+        body: report,
+      }),
+    }),
     setInquiryStatus: builder.mutation<unknown, { id: string; status: InquiryStatus }>({
       query: ({ id, status }) => ({
         url: `vendor/inquiries/${encodeURIComponent(id)}`,
@@ -269,6 +280,7 @@ export const {
   useSetVendorAvailabilityMutation,
   useRespondToEventBookingMutation,
   useSendVendorInquiryMutation,
+  useReportVendorListingMutation,
   useSetInquiryStatusMutation,
   useAddInquiryToCalendarMutation,
 } = vendorApi;

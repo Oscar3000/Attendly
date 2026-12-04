@@ -57,6 +57,11 @@ export default async function VendorDashboardPage() {
               </>
             )}
           </p>
+          {profile.status === "SUSPENDED" && profile.suspensionReason && (
+            <p className="mt-2 text-[17px]">
+              The reason: <q className="font-semibold">{profile.suspensionReason}</q>
+            </p>
+          )}
           {profile.status === "REJECTED" && profile.rejectionReason && (
             <p className="mt-2 text-[17px]">
               Our reviewer wrote: <q className="font-semibold">{profile.rejectionReason}</q>

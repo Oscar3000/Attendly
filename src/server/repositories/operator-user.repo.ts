@@ -10,6 +10,7 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/server/db/client";
 import { recordOperatorAction, type AuditActor } from "@/server/operator/audit";
+import { operatorRoleOf, roleHasPermission, type OperatorPermission } from "@/lib/operator-roles";
 
 export const USERS_PER_PAGE = 10;
 
@@ -76,6 +77,20 @@ function toRow(user: SelectedUser, now: Date): OperatorUserRow {
 }
 
 export const operatorUserRepo = {
+  // Every staff member whose role has the permission: who gets an email about it (T-806, T-813)
+  async staffEmailsWith(permission: OperatorPermission): Promise<string[]> {
+    const staff = await prisma.user.findMany({
+      where: { role: { not: null }, NOT: { role: "user" } },
+      select: { email: true, role: true },
+    });
+    return staff
+      .filter(({ role }) => {
+        const operatorRole = operatorRoleOf(role);
+        return operatorRole !== null && roleHasPermission(operatorRole, permission);
+      })
+      .map(({ email }) => email);
+  },
+
   // Newest first. `search` matches part of the email or name, ignoring case
   async search({ search, page }: { search?: string | undefined; page: number }): Promise<UserPage> {
     const term = search?.trim();

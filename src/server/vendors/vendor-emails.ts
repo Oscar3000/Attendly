@@ -5,9 +5,8 @@
  */
 import "server-only";
 import { escapeHtml, linkEmail } from "@/server/auth/auth-emails";
-import { prisma } from "@/server/db/client";
+import { operatorUserRepo } from "@/server/repositories/operator-user.repo";
 import { sendEmail, type Email } from "@/server/email/send-email";
-import { operatorRoleOf, roleHasPermission } from "@/lib/operator-roles";
 import { absoluteUrl } from "@/lib/utils";
 
 const QUEUE_URL = () => absoluteUrl("/dashboard/operator/verifications");
@@ -53,20 +52,6 @@ export function rejectedEmail(to: string, businessName: string, reason: string):
   );
 }
 
-// Every operator whose role can verify vendors (owners and admins)
-export async function verifierEmails(): Promise<string[]> {
-  const staff = await prisma.user.findMany({
-    where: { role: { not: null }, NOT: { role: "user" } },
-    select: { email: true, role: true },
-  });
-  return staff
-    .filter(({ role }) => {
-      const operatorRole = operatorRoleOf(role);
-      return operatorRole && roleHasPermission(operatorRole, { vendor: ["verify"] });
-    })
-    .map(({ email }) => email);
-}
-
 export async function sendVendorEmails(...emails: Email[]): Promise<void> {
   const results = await Promise.allSettled(emails.map((email) => sendEmail(email)));
   for (const result of results) {
@@ -79,7 +64,7 @@ export async function notifyVerifiers(
   businessName: string,
   reason: "submitted" | "changed",
 ): Promise<void> {
-  const recipients = await verifierEmails();
+  const recipients = await operatorUserRepo.staffEmailsWith({ vendor: ["verify"] });
   await sendVendorEmails(...recipients.map((to) => reviewRequestedEmail(to, businessName, reason)));
 }
 
@@ -207,4 +192,70 @@ export function vendorAnsweredEmail(
     details.eventUrl,
     "Vendors on your event see its date, venue and headcount, never your guest list.",
   );
+}
+
+const CONSOLE_VENDOR_URL = (id: string) => absoluteUrl(`/dashboard/operator/vendors/${id}`);
+
+// To the vendor (T-813): their listing is off the directory, and why
+export function suspendedEmail(to: string, businessName: string, reason: string): Email {
+  return linkEmail(
+    to,
+    `${businessName} is suspended on Attendly`,
+    `We've suspended ${businessName}'s listing, so hosts can't see it. The reason: "${reason}"`,
+    "Open your vendor dashboard",
+    DASHBOARD_URL(),
+    "If you think we got this wrong, reply to this email.",
+  );
+}
+
+export function reinstatedEmail(to: string, businessName: string, verified: boolean): Email {
+  return linkEmail(
+    to,
+    `${businessName} is no longer suspended`,
+    verified
+      ? `We've lifted the suspension on ${businessName}. Your business is still verified: publish your page again when it's ready.`
+      : `We've lifted the suspension on ${businessName}. Verify your business to list it.`,
+    "Open your vendor dashboard",
+    DASHBOARD_URL(),
+    "Questions? Reply to this email.",
+  );
+}
+
+export function revokedEmail(to: string, businessName: string, reason: string): Email {
+  return linkEmail(
+    to,
+    `We need to verify ${businessName} again`,
+    `We've withdrawn ${businessName}'s verification, so your page is off the directory until we check it again. The reason: "${reason}" Upload your documents again from your vendor dashboard.`,
+    "Open your vendor dashboard",
+    DASHBOARD_URL(),
+    "Questions? Reply to this email.",
+  );
+}
+
+// To the staff who handle reports (T-813, until T-707's queue)
+export function listingReportEmail(
+  to: string,
+  details: {
+    vendorId: string;
+    slug: string;
+    businessName: string;
+    reason: string;
+    details: string;
+    reporterEmail: string | null;
+  },
+): Email {
+  return {
+    to,
+    ...(details.reporterEmail ? { replyTo: details.reporterEmail } : {}),
+    subject: `Listing reported: ${details.businessName}`,
+    text: [
+      `Someone reported ${details.businessName} (/vendors/${details.slug}).`,
+      `Reason: ${details.reason}`,
+      details.details,
+      details.reporterEmail
+        ? `Reported by ${details.reporterEmail}; reply to this email to answer them.`
+        : "Reported without an email address.",
+      `Review the listing: ${CONSOLE_VENDOR_URL(details.vendorId)}`,
+    ].join("\n\n"),
+  };
 }

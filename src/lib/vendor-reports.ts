@@ -1,0 +1,19 @@
+/**
+ * Reporting a vendor listing (T-813): the reasons someone can pick, and limits. Shared by the
+ * form on a vendor's page and the server
+ */
+export const REPORT_REASONS = [
+  { value: "MISLEADING", label: "The listing is misleading or inaccurate" },
+  { value: "NOT_REAL", label: "The business isn't real, or isn't theirs" },
+  { value: "STOLEN_PHOTOS", label: "The photos are someone else's" },
+  { value: "CONDUCT", label: "They took money without delivering, or behaved badly" },
+  { value: "OTHER", label: "Something else" },
+] as const;
+
+export type ReportReason = (typeof REPORT_REASONS)[number]["value"];
+
+export const reportReasonLabel = (value: ReportReason): string =>
+  REPORT_REASONS.find((reason) => reason.value === value)?.label ?? value;
+
+export const REPORT_DETAILS_MIN = 10;
+export const REPORT_DETAILS_MAX = 1000;

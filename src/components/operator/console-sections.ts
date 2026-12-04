@@ -15,6 +15,7 @@ export interface ConsoleSection {
 export const CONSOLE_SECTIONS: ConsoleSection[] = [
   { href: "/dashboard/operator", label: "Overview" },
   { href: "/dashboard/operator/users", label: "Users", permission: { user: ["list"] } },
+  { href: "/dashboard/operator/vendors", label: "Vendors", permission: { vendor: ["read"] } },
   {
     href: "/dashboard/operator/verifications",
     label: "Verifications",
