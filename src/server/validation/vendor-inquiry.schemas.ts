@@ -19,7 +19,7 @@ import {
   REPORT_REASONS,
   type ReportReason,
 } from "@/lib/vendor-reports";
-import { REVIEW_TEXT_MAX, REVIEW_TEXT_MIN } from "@/lib/vendor-reviews";
+import { REPLY_MAX, REVIEW_TEXT_MAX, REVIEW_TEXT_MIN } from "@/lib/vendor-reviews";
 
 const optional = (max: number) =>
   z
@@ -140,3 +140,12 @@ export const reviewSchema = z
   });
 
 export type ReviewInput = z.infer<typeof reviewSchema>;
+
+// POST /api/vendor/reviews/[id]/reply (T-817b): the vendor's one reply
+export const reviewReplySchema = z.object({
+  reply: z
+    .string()
+    .trim()
+    .min(1, "Write your reply")
+    .max(REPLY_MAX, `Keep it under ${REPLY_MAX} characters`),
+});

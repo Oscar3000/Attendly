@@ -7,6 +7,11 @@ import "server-only";
 import { Prisma, type EventVendorStatus, type VendorCategory } from "@prisma/client";
 import { prisma } from "@/server/db/client";
 import type { BookingInput } from "./vendor-booking.repo";
+import { publicVendorWhere } from "./vendor.repo";
+
+// Whether the host can review an attached vendor for this event (T-817b): "open" once the
+// vendor accepted, the event has passed and the vendor is listed; "done" once they have
+export type EventVendorReview = "open" | "done";
 
 export type { EventVendorStatus };
 
@@ -201,6 +206,29 @@ export const eventVendorRepo = {
       links.map(({ bookingId, eventId, status, role }) => [
         bookingId!,
         { status, role, headcount: status === "ACCEPTED" ? (headcounts.get(eventId) ?? 0) : null },
+      ]),
+    );
+  },
+
+  // Each reviewable link's state for the event's owner (T-817b); others aren't in the map
+  async reviewStates(
+    eventId: string,
+    ownerId: string,
+    now = new Date(),
+  ): Promise<Map<string, EventVendorReview>> {
+    const links = await prisma.eventVendor.findMany({
+      where: {
+        eventId,
+        status: "ACCEPTED",
+        event: { ownerId, date: { lt: now } },
+        vendor: publicVendorWhere(now),
+      },
+      select: { id: true, _count: { select: { reviews: { where: { authorUserId: ownerId } } } } },
+    });
+    return new Map(
+      links.map(({ id, _count }) => [
+        id,
+        _count.reviews > 0 ? ("done" as const) : ("open" as const),
       ]),
     );
   },

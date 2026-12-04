@@ -9,6 +9,8 @@ export interface AttachedVendorInfo {
   id: string;
   role: string | null;
   status: "INVITED" | "ACCEPTED" | "DECLINED";
+  // Once the host can review them for this event (T-817b): not yet, or already done
+  review: "open" | "done" | null;
   vendor: {
     id: string;
     slug: string;

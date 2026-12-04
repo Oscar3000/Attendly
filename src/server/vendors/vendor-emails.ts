@@ -346,3 +346,15 @@ export async function notifyPlacementStaff(order: OrderEmailDetails): Promise<vo
   const recipients = await operatorUserRepo.staffEmailsWith({ placement: ["grant"] });
   await sendVendorEmails(...recipients.map((to) => orderToConfirmEmail(to, order)));
 }
+
+// To a review's author (T-817b): the vendor replied, on the vendor's page
+export function reviewReplyEmail(to: string, businessName: string, vendorUrl: string): Email {
+  return linkEmail(
+    to,
+    `${businessName} replied to your review`,
+    `${businessName} replied to the review you left on Attendly. Their reply shows under your review on their page.`,
+    "See the reply",
+    vendorUrl,
+    "Vendors can reply once to each review. You're getting this because you reviewed them.",
+  );
+}
