@@ -97,9 +97,15 @@ describe("the Overview page", () => {
     for (const label of ["Owner", "Admin", "Support"]) expect(page).toContain(`>${label}<`);
     // And the platform numbers (T-706), for every role
     expect(page).toContain("LAST 30 DAYS");
-    for (const label of ["Sign-ups", "Events created", "Invitations", "Replies", "Check-ins"]) {
+    const labels = ["Sign-ups", "Events created", "Invitations", "Replies", "Check-ins"];
+    for (const label of [...labels, "Inquiries", "Placement revenue"]) {
       expect(page).toContain(`>${label}<`);
     }
+    // Vendors as they stand, each status linking to its filtered list
+    expect(page).toContain("VENDORS NOW");
+    expect(page).toContain('href="/dashboard/operator/vendors?status=PENDING_REVIEW"');
+    expect(page).toContain("₦0");
+    expect(page).toContain(">Active placements<");
   });
 });
 

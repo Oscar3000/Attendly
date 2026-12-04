@@ -367,7 +367,7 @@ User A cannot read, update, delete, or list user B's events or invitations, thro
 - **Files:** ~3
 - **As built:** `src/app/api/tenant-isolation.db.test.ts` finds every `route.ts` with `import.meta.glob` and requires each route/method in `ROUTE_POLICY`, so new routes can't skip it. Two attackers (the `ADMIN_EMAIL` account, which also passes the old admin routes, and an ordinary account) call every handler against a victim's event and invitation; "victim" routes must answer 403/404, no response may contain the victim's titles, names or ids, and a full snapshot of the victim's events and invitations must be unchanged. Calls aimed at the victim run before the attacker's "own" calls, since `POST /api/events` gives the attacker a second event and the old routes then refuse with 409 before reaching the scoped queries. It also checks the event dashboard layout 404s for other accounts and that `/dashboard` (T-310) lists only the caller's events. Verified by breaking `requireEventOwner`, the repository's event scoping, the layout check and `listByOwner`'s owner filter: each made the test fail.
 
-### T-312 · Cleanup: drop old columns and `/admin` routes · S
+### ✅ T-312 · Cleanup: drop old columns and `/admin` routes · S
 
 Drop `Invitation.eventDate` and `Invitation.venue`. Delete the old `/admin` pages and the old API routes. Update the middleware matcher.
 
@@ -790,7 +790,7 @@ Three cards on `/account`: name, email and password, with the existing behaviour
 - **Files:** ~2
 - **As built:** the same three forms in a dark-headed page, three columns on wide screens. Password fields use `PasswordField`, so they gain show/hide, and the new password gets the 8-character hint. A field's error clears as it's edited. Saves use the ink button, keeping one ember action to a screen elsewhere.
 
-### T-619 · Door scanner · M ✅
+### ✅ T-619 · Door scanner · M
 
 Restyle `CheckInFlow` and `QrCamera`, which serve both the host's scanner and `/door/[token]`: a dark full-screen page, a viewfinder with a sweeping line, the how-many step with large plus and minus buttons, and full-screen results that stamp in. Lime with ink text lets people in; red `#C4281C` with white text stops them.
 
@@ -803,7 +803,7 @@ Restyle `CheckInFlow` and `QrCamera`, which serve both the host's scanner and `/
 
 **As built:** `CheckInFlow` now renders the whole page, with `label`, `title`, `back` and `footer` props, and `CheckInResult` is the full-screen answer, also used for a link that no longer works. The host's scanner hides the dashboard headers (`HideOnScanner`), so it's full-screen too; "← Dashboard" goes back. The count is in `sessionStorage` per device and tab (`useLetInCount`). The camera keeps its 240px scan area and the video keeps its shape, so the frame sits exactly over what's read; a landscape video shows as a band inside the viewfinder. Wording stays as it was, so the button says "Admit 3" rather than the prototype's "Admit 3 people".
 
-### T-620 · Public event page · M ✅
+### ✅ T-620 · Public event page · M
 
 Rebuild `src/components/home/` for phones first: a dark hero with the cover image, large names, a live countdown in seconds, details cards, and colours of the day that show their name when tapped. Everything uses `var(--event-*)`, across all four themes and all event types.
 
@@ -816,7 +816,7 @@ Rebuild `src/components/home/` for phones first: a dark hero with the cover imag
 
 **As built:** The words sit on solid ink below the cover, so any photo stays readable; with no cover the hero is the theme's accent glowing on ink. The heading shrinks until the longest word fits. The countdown renders on the server, shows `countdownToday` from `copyFor()` once the event starts, and goes away the day after, on the event's own calendar (`src/lib/countdown.ts`). The swatches list every name until one is tapped. The date stays in the hero, and the monogram and family lines stay though the prototype leaves them out; family lines are now a card. "Have your ticket?" stays without its button.
 
-### T-621 · Guest ticket page · M ✅
+### ✅ T-621 · Guest ticket page · M
 
 The ticket on `/e/[slug]/i/[token]` shows the guest, admits line and QR code on the front, and flips to the date, venue, Add to calendar and the event page link.
 
@@ -829,7 +829,7 @@ The ticket on `/e/[slug]/i/[token]` shows the guest, admits line and QR code on 
 
 **As built:** `TicketFlip` holds both sides in one grid cell, so the card is as tall as its taller side, however long the address. The flip button sits below the card; for declined and cancelled invitations it says "Date and venue", as there's no calendar to add. The date and venue only show on the back, so guests need JavaScript to reach them. `TicketCard` gained `cardColor` for theme colours. The QR code is drawn at twice its display size so it stays sharp on phone screens.
 
-### T-622 · Error pages and final pass · S ✅
+### ✅ T-622 · Error pages and final pass · S
 
 Add `not-found.tsx` and `error.tsx` in the new style; the app has neither, and a 404 is what other accounts see for an event they don't own. Then close the phase:
 
@@ -905,13 +905,13 @@ It is built in two halves. **The foundation (T-701 to T-703) comes before vendor
 - **Depends on:** T-702, T-703
 - **Files:** ~5
 
-### T-706 · Platform overview · S
+### ✅ T-706 · Platform overview · S (#95)
 
 The Overview page gets numbers for the last 30 days against the 30 before: sign-ups, events created, invitations sent, replies, check-ins, vendor profiles by status, inquiries, active placements and placement revenue. Server-rendered from the repositories, no third-party script; charts are CSS bars, no chart library. Product analytics for behaviour (T-1008) is a separate concern.
 
 - **Depends on:** T-702, Phase 8
 - **Files:** ~6
-- **Progress:** sign-ups, events, invitations, replies (from `Invitation.respondedAt`, added for this) and check-ins are on the Overview. Vendor profiles, inquiries, placements and placement revenue are added with Phase 8, which completes this ticket
+- **As built:** in two PRs. The first (#95) put sign-ups, events, invitations, replies (from `Invitation.respondedAt`, added for this) and check-ins on the Overview as `MetricTile`s. The second, after Phase 8, adds inquiries (by when they were sent) and placement revenue (PAID orders' `amount` by `paidAt`, a tile per currency, formatted with `formatMoney()`; refunds are bank transfers noted in the audit log, so they aren't taken off) as tiles, and a "Vendors now" row with two states rather than periods: profiles by status, each linking to `/dashboard/operator/vendors?status=`, and placements running now (paid, free, and the vendors they cover), linking to Placements. All in `platformMetricsRepo` (`overview()`, `placementRevenue()`, `vendorsByStatus()`, `activePlacements()`); every role sees them.
 
 ### T-707 · Reports queue · S
 
