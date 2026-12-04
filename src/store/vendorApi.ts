@@ -276,6 +276,13 @@ export const vendorApi = invitationApi.injectEndpoints({
         body: review,
       }),
     }),
+    replyToReview: builder.mutation<{ review: { id: string } }, { id: string; reply: string }>({
+      query: ({ id, reply }) => ({
+        url: `vendor/reviews/${id}/reply`,
+        method: "POST",
+        body: { reply },
+      }),
+    }),
     setInquiryStatus: builder.mutation<unknown, { id: string; status: InquiryStatus }>({
       query: ({ id, status }) => ({
         url: `vendor/inquiries/${encodeURIComponent(id)}`,
@@ -333,6 +340,7 @@ export const {
   useSendVendorInquiryMutation,
   useReportVendorListingMutation,
   useWriteVendorReviewMutation,
+  useReplyToReviewMutation,
   useSetInquiryStatusMutation,
   useAddInquiryToCalendarMutation,
   useCreatePlacementOrderMutation,

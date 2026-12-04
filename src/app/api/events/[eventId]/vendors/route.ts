@@ -1,6 +1,7 @@
 /**
  * An event's vendors (owner only, T-812)
- * GET /api/events/[eventId]/vendors - { vendors }: who's attached, their role and answer
+ * GET /api/events/[eventId]/vendors - { vendors }: who's attached, their role and answer, and
+ *   `review` ("open" or "done") once the host can review them for this event (T-817b)
  * POST /api/events/[eventId]/vendors - { slug, role? }: attach a vendor from the directory;
  *   they get a TENTATIVE booking and an email. 404 unless listed, 409 if already attached
  */
@@ -17,8 +18,14 @@ interface RouteParams {
 }
 
 export const GET = handleRoute(async (request, { params }: RouteParams) => {
-  const { event } = await requireEventOwner((await params).eventId, request.headers);
-  return NextResponse.json({ vendors: await eventVendorRepo.listForEvent(event.id) });
+  const { user, event } = await requireEventOwner((await params).eventId, request.headers);
+  const [vendors, reviews] = await Promise.all([
+    eventVendorRepo.listForEvent(event.id),
+    eventVendorRepo.reviewStates(event.id, user.id),
+  ]);
+  return NextResponse.json({
+    vendors: vendors.map((link) => ({ ...link, review: reviews.get(link.id) ?? null })),
+  });
 });
 
 export const POST = handleRoute(async (request, { params }: RouteParams) => {

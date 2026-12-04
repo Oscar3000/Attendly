@@ -22,6 +22,8 @@ interface VendorReviewsProps {
   showAllHref: string | null;
   form: ReviewFormState;
   today: string;
+  // An Attendly event to start the form on, when it's one of theirs to review
+  pickedEvent?: string | undefined;
 }
 
 // "Wedding, May 2027"
@@ -59,6 +61,7 @@ export function VendorReviews({
   showAllHref,
   form,
   today,
+  pickedEvent,
 }: VendorReviewsProps) {
   return (
     <section id="reviews" aria-labelledby="reviews-heading" className="mt-10 scroll-mt-6">
@@ -134,6 +137,7 @@ export function VendorReviews({
               }))}
               today={today}
               eventTypes={[...REVIEW_EVENT_TYPES]}
+              picked={pickedEvent}
             />
           ) : (
             form.kind !== "own" && (

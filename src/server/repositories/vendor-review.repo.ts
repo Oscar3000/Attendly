@@ -46,6 +46,27 @@ export interface ReviewCreate {
 const verifiedSql = (now: Date) =>
   Prisma.sql`(ev."status" = 'ACCEPTED' AND e."date" < ${now}) IS TRUE`;
 
+// A vendor's visible reviews in some order, as the public sees them
+const visibleReviews = (vendorId: string, now: Date, orderBy: Prisma.Sql, limit: number) =>
+  prisma.$queryRaw<PublicReview[]>`
+    SELECT r."id", r."rating", r."text", r."eventDate", r."eventType", r."vendorReply",
+      r."vendorRepliedAt", r."createdAt", u."name" AS "authorName",
+      ${verifiedSql(now)} AS verified
+    FROM "vendor_reviews" r
+    JOIN "users" u ON u."id" = r."authorUserId"
+    LEFT JOIN "event_vendors" ev ON ev."id" = r."eventVendorId"
+    LEFT JOIN "events" e ON e."id" = ev."eventId"
+    WHERE r."vendorId" = ${vendorId} AND r."hiddenAt" IS NULL
+    ORDER BY ${orderBy}
+    LIMIT ${limit}`;
+
+// The vendor's reviews dashboard lists at most this many
+export const OWNER_REVIEWS_MAX = 500;
+
+export type ReplyResult =
+  | { ok: true; review: { id: string; authorEmail: string; authorName: string } }
+  | { ok: false; reason: "missing" | "replied" };
+
 export const vendorReviewRepo = {
   // Each vendor's average, count and verified count, for those with any visible review
   async summaries(vendorIds: string[], now = new Date()): Promise<Map<string, RatingSummary>> {
@@ -70,17 +91,43 @@ export const vendorReviewRepo = {
 
   // A vendor's visible reviews: verified bookings first, then the newest
   async listForVendor(vendorId: string, limit: number, now = new Date()): Promise<PublicReview[]> {
-    return prisma.$queryRaw<PublicReview[]>`
-      SELECT r."id", r."rating", r."text", r."eventDate", r."eventType", r."vendorReply",
-        r."vendorRepliedAt", r."createdAt", u."name" AS "authorName",
-        ${verifiedSql(now)} AS verified
-      FROM "vendor_reviews" r
-      JOIN "users" u ON u."id" = r."authorUserId"
-      LEFT JOIN "event_vendors" ev ON ev."id" = r."eventVendorId"
-      LEFT JOIN "events" e ON e."id" = ev."eventId"
-      WHERE r."vendorId" = ${vendorId} AND r."hiddenAt" IS NULL
-      ORDER BY verified DESC, r."createdAt" DESC, r."id"
-      LIMIT ${limit}`;
+    return visibleReviews(
+      vendorId,
+      now,
+      Prisma.sql`verified DESC, r."createdAt" DESC, r."id"`,
+      limit,
+    );
+  },
+
+  // The vendor's own list (T-817b): the ones waiting for a reply first, then the newest
+  async listForOwner(vendorId: string, now = new Date()): Promise<PublicReview[]> {
+    return visibleReviews(
+      vendorId,
+      now,
+      Prisma.sql`(r."vendorReply" IS NULL) DESC, r."createdAt" DESC, r."id"`,
+      OWNER_REVIEWS_MAX,
+    );
+  },
+
+  /**
+   * The vendor's one reply to a visible review of theirs (T-817b). Conditional on there being no
+   * reply yet, so two tabs can't both reply. Another vendor's or a hidden review is "missing"
+   */
+  async reply(vendorId: string, id: string, reply: string, now = new Date()): Promise<ReplyResult> {
+    const { count } = await prisma.vendorReview.updateMany({
+      where: { id, vendorId, hiddenAt: null, vendorReply: null },
+      data: { vendorReply: reply, vendorRepliedAt: now },
+    });
+    const review = await prisma.vendorReview.findFirst({
+      where: { id, vendorId, hiddenAt: null },
+      select: { id: true, author: { select: { email: true, name: true } } },
+    });
+    if (!review) return { ok: false, reason: "missing" };
+    if (count === 0) return { ok: false, reason: "replied" };
+    return {
+      ok: true,
+      review: { id: review.id, authorEmail: review.author.email, authorName: review.author.name },
+    };
   },
 
   /**

@@ -4,6 +4,8 @@
  */
 export const REVIEW_TEXT_MIN = 20;
 export const REVIEW_TEXT_MAX = 2000;
+// The vendor's one reply (T-817b)
+export const REPLY_MAX = 1000;
 // How far back an outside review's event may be
 export const REVIEW_EVENT_YEARS_MAX = 5;
 // Reviews shown on a vendor's page before "Show all"; all of them is capped too

@@ -21,6 +21,8 @@ import {
 import { vendorRepo, type VendorProfile } from "@/server/repositories/vendor.repo";
 import type { ReviewInput } from "@/server/validation/vendor-inquiry.schemas";
 import { REVIEW_EVENT_YEARS_MAX } from "@/lib/vendor-reviews";
+import { absoluteUrl } from "@/lib/utils";
+import { reviewReplyEmail, sendVendorEmails } from "./vendor-emails";
 import { utcToZonedLocal } from "@/lib/timezones";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -120,4 +122,28 @@ export async function writeReview(
     );
   }
   return review;
+}
+
+/**
+ * The vendor's one reply to a review (T-817b), shown under it on their page; the author is
+ * emailed. 404 for another vendor's review or a hidden one, 409 once replied
+ */
+export async function replyToReview(
+  profile: VendorProfile,
+  reviewId: string,
+  reply: string,
+): Promise<{ id: string }> {
+  const result = await vendorReviewRepo.reply(profile.id, reviewId, reply);
+  if (!result.ok) {
+    if (result.reason === "missing") throw new NotFoundError("Review not found");
+    throw new ConflictError("You've already replied to this review");
+  }
+  await sendVendorEmails(
+    reviewReplyEmail(
+      result.review.authorEmail,
+      profile.businessName,
+      absoluteUrl(`/vendors/${profile.slug}#reviews`),
+    ),
+  );
+  return { id: result.review.id };
 }

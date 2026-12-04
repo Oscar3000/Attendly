@@ -112,6 +112,15 @@ function AttachedRow({
       >
         {chip.label}
       </span>
+      {link.review === "open" && (
+        <Link
+          href={`/vendors/${link.vendor.slug}?event=${link.id}#reviews`}
+          className={buttonClasses({ variant: "outline", size: "sm" })}
+        >
+          Write a review
+        </Link>
+      )}
+      {link.review === "done" && <span className="text-sm text-slate">Reviewed</span>}
       <button
         type="button"
         onClick={() => void remove()}

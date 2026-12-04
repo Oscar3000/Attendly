@@ -25,6 +25,8 @@ interface ReviewFormProps {
   // Today, the latest date an outside event can have
   today: string;
   eventTypes: { value: string; label: string }[];
+  // The event to start on (from the host's event dashboard); the first otherwise
+  picked?: string | undefined;
 }
 
 const RATING_WORDS = ["", "Poor", "Fair", "Good", "Very good", "Excellent"];
@@ -41,11 +43,16 @@ export function ReviewForm({
   outside,
   today,
   eventTypes,
+  picked,
 }: ReviewFormProps) {
   const router = useRouter();
   const [rating, setRating] = useState(0);
   const [text, setText] = useState("");
-  const [eventVendorId, setEventVendorId] = useState(events[0]?.eventVendorId ?? "");
+  const [eventVendorId, setEventVendorId] = useState(
+    events.find((event) => event.eventVendorId === picked)?.eventVendorId ??
+      events[0]?.eventVendorId ??
+      "",
+  );
   const [eventDate, setEventDate] = useState("");
   const [eventType, setEventType] = useState("");
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});

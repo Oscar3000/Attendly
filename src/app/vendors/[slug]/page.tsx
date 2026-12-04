@@ -69,6 +69,8 @@ async function reviewsFor(
   };
 }
 
+const firstOf = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
+
 // The vendor's own link out: a new tab, and no endorsement passed to it
 const outbound = { target: "_blank", rel: "noopener nofollow ugc" } as const;
 const digits = (phone: string) => phone.replace(/\D/g, "");
@@ -336,6 +338,8 @@ export default async function VendorPage({
             slug={profile.slug}
             businessName={profile.businessName}
             {...await reviewsFor(profile, viewer, (await searchParams)?.reviews === "all")}
+            // From "Write a review" on the host's event dashboard (T-817b): that event, picked
+            pickedEvent={firstOf((await searchParams)?.event)}
           />
         )}
 
