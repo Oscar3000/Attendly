@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import type { Prisma, VendorStatus } from "@prisma/client";
 import { prisma } from "@/server/db/client";
 import { getAuth } from "@/server/auth/auth";
 import { stubAuthEnv } from "../../../tests/helpers/auth";
@@ -6,6 +7,7 @@ import { checkInRepo } from "./check-in.repo";
 import { eventRepo } from "./event.repo";
 import { invitationRepo } from "./invitation.repo";
 import { platformMetricsRepo } from "./platform-metrics.repo";
+import { vendorRepo } from "./vendor.repo";
 
 beforeAll(() => {
   stubAuthEnv();
@@ -28,6 +30,47 @@ async function anEvent(email = "host@example.com") {
     timezone: "Europe/London",
   });
   return { user, event };
+}
+
+let vendors = 0;
+async function aVendor(status: VendorStatus = "PUBLISHED") {
+  vendors += 1;
+  const user = await prisma.user.create({
+    data: { id: crypto.randomUUID(), name: "Vendor", email: `vendor${vendors}@example.com` },
+  });
+  const profile = await vendorRepo.create(user.id, {
+    slug: `vendor-${vendors}`,
+    businessName: `Vendor ${vendors}`,
+    businessKind: "SOLE_TRADER",
+    category: "CATERING",
+    country: "NG",
+    region: "NG-LA",
+    termsVersion: "test",
+    termsAcceptedAt: NOW,
+  });
+  await prisma.vendorProfile.update({ where: { id: profile.id }, data: { status } });
+  return profile;
+}
+
+let orders = 0;
+async function anOrder(
+  vendorId: string,
+  data: Partial<Prisma.PlacementOrderUncheckedCreateInput> = {},
+) {
+  orders += 1;
+  return prisma.placementOrder.create({
+    data: {
+      vendorId,
+      reference: `ATT-TEST${orders}`,
+      category: "CATERING",
+      months: 1,
+      monthlyPrice: 2_500_000,
+      amount: 2_500_000,
+      currency: "NGN",
+      expiresAt: NOW,
+      ...data,
+    },
+  });
 }
 
 const counts = async () =>
@@ -93,7 +136,24 @@ describe("platformMetricsRepo.overview", () => {
       // The check-in confirmed guest 3 just now: after NOW, so in neither period
       replies: [1, 1],
       checkIns: [2, 1],
+      inquiries: [0, 0],
     });
+  });
+
+  it("counts inquiries by when they were sent", async () => {
+    const vendor = await aVendor();
+    for (const days of [1, 10, 40, 70]) {
+      await prisma.vendorInquiry.create({
+        data: {
+          vendorId: vendor.id,
+          name: "Host",
+          email: "host@example.com",
+          message: "Are you free?",
+          createdAt: daysAgo(days),
+        },
+      });
+    }
+    expect((await counts()).inquiries).toEqual([2, 1]);
   });
 
   it("is all zeros on an empty platform", async () => {
@@ -103,6 +163,85 @@ describe("platformMetricsRepo.overview", () => {
       invitations: [0, 0],
       replies: [0, 0],
       checkIns: [0, 0],
+      inquiries: [0, 0],
+    });
+    expect(await platformMetricsRepo.placementRevenue(NOW)).toEqual([]);
+    expect(await platformMetricsRepo.activePlacements(NOW)).toEqual({
+      paid: 0,
+      manual: 0,
+      vendors: 0,
+    });
+  });
+});
+
+describe("platformMetricsRepo.placementRevenue", () => {
+  it("sums paid orders by when they were confirmed, per currency, leaving the rest out", async () => {
+    const { id } = await aVendor();
+    await anOrder(id, { status: "PAID", paidAt: daysAgo(3), amount: 5_000_000, months: 2 });
+    await anOrder(id, { status: "PAID", paidAt: daysAgo(20) });
+    await anOrder(id, { status: "PAID", paidAt: daysAgo(45) });
+    await anOrder(id, { status: "PAID", paidAt: daysAgo(90) });
+    await anOrder(id, {
+      status: "PAID",
+      paidAt: daysAgo(5),
+      currency: "GHS",
+      monthlyPrice: 40_000,
+      amount: 40_000,
+    });
+    // Never paid: no revenue, however recent
+    await anOrder(id, { createdAt: daysAgo(1) });
+    await anOrder(id, { status: "CANCELLED", cancelledAt: daysAgo(1) });
+
+    expect(await platformMetricsRepo.placementRevenue(NOW)).toEqual([
+      { currency: "GHS", current: 40_000, previous: 0 },
+      { currency: "NGN", current: 7_500_000, previous: 2_500_000 },
+    ]);
+  });
+});
+
+describe("platformMetricsRepo.vendorsByStatus", () => {
+  it("counts every profile by status, with a 0 for statuses that have none", async () => {
+    await aVendor("PUBLISHED");
+    await aVendor("PUBLISHED");
+    await aVendor("PENDING_REVIEW");
+    await aVendor("SUSPENDED");
+    expect(await platformMetricsRepo.vendorsByStatus()).toEqual({
+      DRAFT: 0,
+      PENDING_REVIEW: 1,
+      VERIFIED: 0,
+      PUBLISHED: 2,
+      REJECTED: 0,
+      SUSPENDED: 1,
+    });
+  });
+});
+
+describe("platformMetricsRepo.activePlacements", () => {
+  it("counts placements running now by source, and the vendors they cover", async () => {
+    const first = await aVendor();
+    const second = await aVendor();
+    const placement = (
+      vendorId: string,
+      source: "PAID" | "MANUAL",
+      startsAt: Date,
+      endsAt: Date,
+      category: "CATERING" | "PHOTOGRAPHY" = "CATERING",
+    ) => prisma.vendorPlacement.create({ data: { vendorId, source, startsAt, endsAt, category } });
+    const later = new Date(NOW.getTime() + 5 * DAY);
+
+    await placement(first.id, "PAID", daysAgo(3), later);
+    await placement(first.id, "MANUAL", daysAgo(3), later, "PHOTOGRAPHY");
+    await placement(second.id, "MANUAL", daysAgo(3), later);
+    // Over, and not started yet
+    await placement(second.id, "PAID", daysAgo(40), daysAgo(10));
+    await placement(second.id, "PAID", later, new Date(later.getTime() + 30 * DAY));
+    // Ends exactly now: already over
+    await placement(second.id, "PAID", daysAgo(30), NOW);
+
+    expect(await platformMetricsRepo.activePlacements(NOW)).toEqual({
+      paid: 1,
+      manual: 2,
+      vendors: 2,
     });
   });
 });

@@ -10,6 +10,8 @@ interface MetricTileProps {
   detail: string;
   current: number;
   previous: number;
+  // How a value reads, e.g. money; a plain number by default
+  format?: (value: number) => string;
 }
 
 const numberFormat = new Intl.NumberFormat("en-GB");
@@ -23,7 +25,13 @@ export function changeLabel(current: number, previous: number): string {
   return `${percent > 0 ? "+" : "−"}${Math.abs(percent)}%`;
 }
 
-export function MetricTile({ label, detail, current, previous }: MetricTileProps) {
+export function MetricTile({
+  label,
+  detail,
+  current,
+  previous,
+  format = (value) => numberFormat.format(value),
+}: MetricTileProps) {
   const max = Math.max(current, previous, 1);
   const bars = [
     { period: "Last 30 days", value: current, className: "bg-ink" },
@@ -36,7 +44,7 @@ export function MetricTile({ label, detail, current, previous }: MetricTileProps
       <p className="text-sm text-slate">{detail}</p>
       <p className="mt-3 flex items-baseline gap-2">
         <span className="font-display text-4xl leading-none font-extrabold tracking-tight">
-          {numberFormat.format(current)}
+          {format(current)}
         </span>
         <span className="font-mono text-[13px] text-slate">
           {changeLabel(current, previous)}
@@ -48,7 +56,7 @@ export function MetricTile({ label, detail, current, previous }: MetricTileProps
           <div key={bar.period}>
             <div className="flex justify-between font-mono text-xs text-slate">
               <dt>{bar.period}</dt>
-              <dd className="text-ink">{numberFormat.format(bar.value)}</dd>
+              <dd className="text-ink">{format(bar.value)}</dd>
             </div>
             <div aria-hidden="true" className="mt-1 h-2 rounded-full bg-sand">
               {bar.value > 0 && (
