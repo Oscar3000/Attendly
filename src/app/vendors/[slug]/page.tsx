@@ -7,6 +7,7 @@ import { SiteHeader } from "@/components/vendors/site-header";
 import { VendorGallery } from "@/components/vendors/vendor-gallery";
 import { AvailabilityStrip } from "@/components/vendors/availability-strip";
 import { InquiryForm } from "@/components/vendors/inquiry-form";
+import { ReportListing } from "@/components/vendors/report-listing";
 import { inquiryEventOptions } from "@/server/vendors/vendor-inquiries";
 import { AVAILABILITY_MONTHS } from "@/lib/vendor-bookings";
 import { buttonClasses } from "@/components/ui/button";
@@ -274,6 +275,8 @@ export default async function VendorPage({ params }: { params: Params }) {
             )}
           </section>
         </div>
+
+        {listed && <ReportListing slug={profile.slug} businessName={profile.businessName} />}
       </div>
     </main>
   );

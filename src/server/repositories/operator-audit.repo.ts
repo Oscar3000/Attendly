@@ -117,6 +117,8 @@ export function auditTargetHref(row: Pick<AuditRow, "targetType" | "targetId" | 
       return row.action === "staff.invite" || row.action === "staff.invite.revoke"
         ? "/dashboard/operator/staff"
         : `/dashboard/operator/users/${row.targetId}`;
+    case "VENDOR":
+      return `/dashboard/operator/vendors/${row.targetId}`;
     case "PLACEMENT":
       // A cancelled placement's row is gone; the page lists what's there, by month (T-809)
       return "/dashboard/operator/placements";

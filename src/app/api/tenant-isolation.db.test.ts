@@ -91,6 +91,8 @@ const ROUTE_POLICY: Record<
   "/api/vendors": "not tenant data",
   // Anyone can send a listed vendor an inquiry (T-811); it reads nothing back
   "/api/vendors/[slug]/inquiries": "not tenant data",
+  // Anyone can report a listed vendor (T-813); it reads nothing back
+  "/api/vendors/[slug]/reports": "not tenant data",
 };
 
 // Every route module, keyed by its URL path ("./events/[eventId]/route.ts" -> "/api/events/[eventId]")

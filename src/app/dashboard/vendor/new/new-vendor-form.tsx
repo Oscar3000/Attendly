@@ -290,7 +290,7 @@ export function NewVendorForm() {
             />
             <span className="text-[15px]">
               I accept the{" "}
-              <Link href="/terms" target="_blank" className="underline">
+              <Link href="/terms#vendors" target="_blank" className="underline">
                 terms of service
               </Link>{" "}
               and confirm that what I tell Attendly about my business is true. The{" "}

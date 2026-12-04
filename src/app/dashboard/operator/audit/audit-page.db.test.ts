@@ -80,8 +80,8 @@ describe("the audit page", () => {
     const body = html.slice(html.indexOf("<tbody>"));
     expect(body.indexOf("vendor.verify")).toBeLessThan(body.indexOf("user.ban"));
     expect(html).toContain('href="/dashboard/operator/users/user-1"');
-    // Vendors have no console page yet: shown, not linked
-    expect(html).not.toContain('href="/dashboard/operator/vendors');
+    // Vendors open their console page (T-813)
+    expect(html).toContain('href="/dashboard/operator/vendors/vendor-1"');
     expect(html).toContain("Fake listings");
     expect(html).toContain("sessionsEnded: 2");
     expect(html).not.toContain("expiresAt");

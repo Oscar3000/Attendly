@@ -408,6 +408,8 @@ model VendorProfile {
   submittedAt         DateTime?
   // The operator's reason for the last rejection, shown to the vendor until they resubmit
   rejectionReason     String?
+  // Why an operator suspended the listing (T-813), shown to the vendor while it lasts
+  suspensionReason    String?
   verifiedAt          DateTime?
   verifiedByUserId    String?
   verifiedBy          User?              @relation("VendorVerifier", fields: [verifiedByUserId], references: [id], onDelete: SetNull)

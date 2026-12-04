@@ -68,6 +68,49 @@ const sections: LegalSection[] = [
     ),
   },
   {
+    id: "vendors",
+    title: "Listing as a vendor",
+    body: (
+      <>
+        <p>
+          If you list a business in the vendor directory, these terms also apply to your listing.
+          You confirm that:
+        </p>
+        <ul>
+          <li>
+            your listing is accurate: the business is real and yours (or you may act for it), the
+            photos show your own work, and what you say about it, including its category and price
+            range, is true and kept up to date;
+          </li>
+          <li>
+            the documents you upload to verify the business are genuine, yours to share, and
+            unaltered. Uploading a false document ends your listing and may be reported;
+          </li>
+          <li>
+            you&apos;ll use the details of hosts who contact you, and of events you&apos;re attached
+            to, only to answer them and work their event. Never for marketing lists, and never
+            shared with anyone else. You never see an event&apos;s guest list;
+          </li>
+          <li>you&apos;ll deal fairly with hosts, and deliver what you agree with them.</li>
+        </ul>
+        <p>
+          Bookings, deposits and payments are between you and the host. Attendly passes on messages
+          but isn&apos;t a party to your agreement with them.
+        </p>
+        <p>
+          We verify businesses before they&apos;re listed, and may suspend a listing or withdraw its
+          verification if it breaks these terms or we receive a credible report about it. We&apos;ll
+          tell you why on your vendor dashboard, and you can reply to {email}.
+        </p>
+        <p>
+          Paid placements on the homepage run for the calendar month you buy. If we suspend your
+          listing during one, it ends early. We refund the unused days unless the suspension was for
+          false documents or fraud; a placement you end yourself isn&apos;t refunded.
+        </p>
+      </>
+    ),
+  },
+  {
     id: "acceptable-use",
     title: "What you can't do",
     body: (

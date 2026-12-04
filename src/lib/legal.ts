@@ -14,7 +14,7 @@ export const LEGAL = {
   governingLaw: "[the Federal Republic of Nigeria]",
   // ISO dates; shown as "Last updated"
   privacyVersion: "2026-12-04",
-  termsVersion: "2026-12-03",
+  termsVersion: "2026-12-04",
 } as const;
 
 export const isLegalDraft = () =>

@@ -1,5 +1,5 @@
 /**
- * Request schemas for vendor inquiries (T-811)
+ * Request schemas for the public forms on a vendor's page: inquiries (T-811) and reports (T-813)
  */
 import "server-only";
 import { z } from "zod";
@@ -12,6 +12,12 @@ import {
   VENUE_MAX,
 } from "@/lib/vendor-inquiries";
 import { DEFAULT_VENDOR_COUNTRY, normalizePhone } from "@/lib/vendor-countries";
+import {
+  REPORT_DETAILS_MAX,
+  REPORT_DETAILS_MIN,
+  REPORT_REASONS,
+  type ReportReason,
+} from "@/lib/vendor-reports";
 
 const optional = (max: number) =>
   z
@@ -76,3 +82,23 @@ export type InquiryInput = z.infer<typeof inquirySchema>;
 export const inquiryStatusSchema = z.object({
   status: z.enum(["NEW", "REPLIED", "ARCHIVED"], "Choose a status"),
 });
+
+// POST /api/vendors/[slug]/reports (T-813)
+export const reportSchema = z.object({
+  reason: z.enum(
+    REPORT_REASONS.map(({ value }) => value) as [ReportReason, ...ReportReason[]],
+    "Choose what's wrong",
+  ),
+  details: z
+    .string()
+    .trim()
+    .min(REPORT_DETAILS_MIN, "Tell us a little more, so we can check")
+    .max(REPORT_DETAILS_MAX, `Keep it under ${REPORT_DETAILS_MAX} characters`),
+  email: z
+    .union([z.email("Enter an email address, or leave it empty").max(254), z.literal("")])
+    .optional()
+    .transform((value) => value?.toLowerCase() || null),
+  [HONEYPOT_FIELD]: z.string().optional(),
+});
+
+export type ReportInput = z.infer<typeof reportSchema>;
