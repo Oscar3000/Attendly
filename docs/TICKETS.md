@@ -1128,13 +1128,26 @@ A tokened `/vendor-calendar/[token]/calendar.ics` the vendor subscribes to from 
 - **Depends on:** T-810
 - **Files:** ~6
 
-### T-817 · Reviews: open to any account, Attendly bookings marked · M
+### T-817 · Reviews: open to any account, Attendly bookings marked · M → split into T-817a and T-817b
 
 - `VendorReview` (`vendor_reviews`): id, vendorId → VendorProfile (cascade), authorUserId → User (cascade), eventVendorId? → EventVendor (set null; present when the review comes from an Attendly booking), rating (1–5), text, eventDate?, vendorReply?, vendorRepliedAt?, hiddenAt?, hiddenReason?, createdAt, updatedAt. Unique on `(vendorId, authorUserId, eventVendorId)` so a person can review a vendor once in general and once per Attendly event they hired them for.
 - Who can review: any signed-in account with a verified email, except the vendor's own account. An outside review asks for the event date and type, so it reads like a real hire. A review is "Verified booking" when `eventVendorId` points at an ACCEPTED link on an event whose date has passed; the detail page offers to write one from the host's event dashboard after the event.
 - Display: average and count on directory cards and the detail page, with the verified count called out ("4.6 · 23 reviews · 9 verified Attendly bookings"). Verified reviews sort first, then newest. Vendors can reply once per review. Operators can hide a review with a reason; the author sees it was hidden, and the public doesn't.
 - Anti-abuse: rate limits per author, an automatic flag for operators when a vendor gets several reviews from accounts created the same week, and no reviews at all on an unpublished profile.
 - **Depends on:** T-808, T-812, T-813
+- **Files:** ~14, split in two because it's well over 20
+
+### ✅ T-817a · Reviews: writing and showing them · M
+
+- **As built:** migration `20261209120000_add_vendor_reviews`: `VendorReview` as above, plus `eventType?` (an outside review asks for it, an Attendly one copies it from the event); CHECKs on the rating (1–5) and that a reply and a hiding each come with their time. The unique index on `(vendorId, authorUserId, eventVendorId)` gives one review per Attendly event; Postgres treats NULLs as distinct, so "one general review per person" is checked in `vendorReviewRepo.create()` under an advisory lock on (vendor, author). It isn't a database constraint because removing a vendor from an event sets `eventVendorId` to null, which would clash with the author's general review; such a person can end up with two general reviews, both real. "Verified booking" is worked out on every read (the link is ACCEPTED and its event's date has passed), so a later change to the link or the event updates the label. Who can write (open question 3: a verified email is enough, with operator hiding and the new-accounts flag in T-817b): `POST /api/vendors/[slug]/reviews` (`writeReview()` in `src/server/vendors/vendor-reviews.ts`) needs a signed-in account with a verified email (403 otherwise), not the vendor's own (403), on a listed vendor (404), five a day per author (in memory, like inquiries; 429), and answers 409 for a second review of the same kind. An Attendly review names one of the author's past events the vendor accepted (`eventVendorId`; anything else is a 400 on that field) and takes its date (on the event's clock) and type; an outside review needs an event date in the last five years, not in the future, and a type. Rules and wording in `src/lib/vendor-reviews.ts` (text 20–2,000 characters, `ratingLine()`, `reviewerName()`: first name and last initial). The vendor's page has a Reviews section under the details: "★ 4.6 · 23 reviews · 9 verified Attendly bookings", the first 10 reviews (verified first, then newest; `?reviews=all` for up to 100), each with stars, "Verified booking", the shortened name, the event's type and month, and the vendor's reply once T-817b lets them write one. Beside it the form, which offers the author's reviewable Attendly events first, then "Outside Attendly" while their general review is still open; signed-out visitors get a log-in link, unverified ones are asked to verify. Directory and homepage cards show "★ 4.6 · 23 reviews · 9 verified" (`VendorCard.rating`, one query per page through `vendorReviewRepo.summaries()`). Hidden reviews are left out of everything public already.
+
+### T-817b · Reviews: replies, hiding and the abuse flag · M
+
+- The vendor replies once per review from a Reviews section of the vendor dashboard (`vendorReply`, `vendorRepliedAt`); the author is emailed.
+- Operators hide a review with a reason (`hiddenAt`, `hiddenReason`, audited); the author sees it on the vendor's page as hidden, with the reason, and the public doesn't. `ReportTargetType` gains REVIEW, a "Report this review" link on each review, and "Hide the review" in the T-707 queue.
+- The automatic flag: when a vendor gets several reviews from accounts created the same week, the operators are emailed and the reviews are marked in the console.
+- The host's event dashboard offers "Write a review" on each vendor who accepted, once the event has passed, linking to the form on the vendor's page with that event picked.
+- **Depends on:** T-817a, T-707
 - **Files:** ~14
 
 ### T-818 · Vendor teams: staff accounts for one vendor business · L → split when started
@@ -1145,7 +1158,7 @@ An owner invites staff by email to manage the same vendor profile, calendar and 
 
 1. Which documents does the compliance adviser want for sole traders without a CAC registration, and how long may Attendly keep documents after approval? T-801 set defaults (ID plus a selfie holding it; 30 days); the adviser confirms them before T-806 ships.
 2. ~~How much does a month in a category cost in NGN, and is it the same for every category?~~ One flat price for every category for now (T-814a, `PLACEMENT_MONTHLY_PRICE`); the amount is still to confirm.
-3. Do outside reviews need anything beyond a verified email (for example, an account older than a day), or is operator hiding plus the new-accounts flag enough to start?
+3. ~~Do outside reviews need anything beyond a verified email (for example, an account older than a day), or is operator hiding plus the new-accounts flag enough to start?~~ A verified email is enough to start, with operator hiding and the new-accounts flag (T-817a, T-817b).
 4. Does a host attaching a vendor to their event imply the vendor can see the public event page link? Harmless (it's public already), but worth deciding.
 
 ---

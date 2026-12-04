@@ -15,6 +15,8 @@ import {
 } from "@prisma/client";
 import { prisma } from "@/server/db/client";
 import { vendorCountry } from "@/lib/vendor-countries";
+import type { RatingSummary } from "@/lib/vendor-reviews";
+import { vendorReviewRepo } from "./vendor-review.repo";
 
 export type VendorProfile = VendorProfileRow;
 export type { VendorBusinessKind, VendorCategory, VendorStatus };
@@ -92,6 +94,8 @@ export interface VendorCard {
   coverImageId: string | null;
   // In an active placement for the filtered category (T-807's "Sponsored" label)
   sponsored: boolean;
+  // Visible reviews (T-817); null without any
+  rating: RatingSummary | null;
 }
 
 export interface VendorPage {
@@ -140,7 +144,20 @@ const toCard = ({ images, description, ...row }: CardRow, sponsored = false): Ve
   excerpt: excerptOf(description),
   coverImageId: images[0]?.id ?? null,
   sponsored,
+  rating: null,
 });
+
+// The cards with their review summaries, in one query
+async function withRatings<T extends { id: string; rating: RatingSummary | null }>(
+  cards: T[],
+  now: Date,
+): Promise<T[]> {
+  const summaries = await vendorReviewRepo.summaries(
+    cards.map(({ id }) => id),
+    now,
+  );
+  return cards.map((card) => ({ ...card, rating: summaries.get(card.id) ?? null }));
+}
 
 /**
  * Listed publicly: PUBLISHED, and the owner's account isn't banned (T-703). A ban hides the
@@ -380,7 +397,10 @@ export const vendorRepo = {
     ]);
 
     return {
-      vendors: [...sponsored.map((row) => toCard(row, true)), ...others.map((row) => toCard(row))],
+      vendors: await withRatings(
+        [...sponsored.map((row) => toCard(row, true)), ...others.map((row) => toCard(row))],
+        now,
+      ),
       total,
       page: current,
       pageCount,
@@ -402,10 +422,17 @@ export const vendorRepo = {
       select: { category: true, vendor: { select: cardSelect } },
       distinct: ["vendorId", "category"],
     });
+    const summaries = await vendorReviewRepo.summaries(
+      [...new Set(placements.map(({ vendor }) => vendor.id))],
+      now,
+    );
     return shuffle(
       placements.map((placement) => ({
         category: placement.category,
-        vendor: toCard(placement.vendor, true),
+        vendor: {
+          ...toCard(placement.vendor, true),
+          rating: summaries.get(placement.vendor.id) ?? null,
+        },
       })),
     );
   },

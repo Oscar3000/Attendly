@@ -75,6 +75,16 @@ export interface OwnVendorProfile extends Omit<
 }
 
 // A gallery photo (T-805), cover first
+// A review from a vendor's page (T-817): about one of the author's events, or a hire outside
+// Attendly with its date and type
+export interface ReviewForm {
+  rating: number;
+  text: string;
+  eventVendorId: string;
+  eventDate: string;
+  eventType: string;
+}
+
 export interface GalleryPhoto {
   id: string;
   url: string;
@@ -240,6 +250,17 @@ export const vendorApi = invitationApi.injectEndpoints({
         body: report,
       }),
     }),
+    // Reviews (T-817): from a vendor's page
+    writeVendorReview: builder.mutation<
+      { review: { id: string } },
+      { slug: string; review: ReviewForm }
+    >({
+      query: ({ slug, review }) => ({
+        url: `vendors/${encodeURIComponent(slug)}/reviews`,
+        method: "POST",
+        body: review,
+      }),
+    }),
     setInquiryStatus: builder.mutation<unknown, { id: string; status: InquiryStatus }>({
       query: ({ id, status }) => ({
         url: `vendor/inquiries/${encodeURIComponent(id)}`,
@@ -294,6 +315,7 @@ export const {
   useRespondToEventBookingMutation,
   useSendVendorInquiryMutation,
   useReportVendorListingMutation,
+  useWriteVendorReviewMutation,
   useSetInquiryStatusMutation,
   useAddInquiryToCalendarMutation,
   useCreatePlacementOrderMutation,

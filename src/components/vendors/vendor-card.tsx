@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { VendorCategory } from "@/lib/vendor-categories";
 import { PRICE_BANDS, categoryLabel } from "@/lib/vendor-categories";
 import { regionName, vendorCountry } from "@/lib/vendor-countries";
+import { formatRating, type RatingSummary } from "@/lib/vendor-reviews";
 
 // What a card shows: a directory card (VendorCard) with its dates as they arrive
 export interface VendorCardData {
@@ -15,6 +16,8 @@ export interface VendorCardData {
   excerpt: string;
   coverImageId: string | null;
   sponsored: boolean;
+  // Visible reviews (T-817); null without any
+  rating: RatingSummary | null;
 }
 
 // Two letters for a card without a cover: "Mama T's Kitchen" -> "MT"
@@ -100,6 +103,18 @@ export function VendorCardView({
           {vendor.specialty && ` · ${vendor.specialty}`} ·{" "}
           {regionName(vendor.country, vendor.region)}
         </p>
+        {vendor.rating && (
+          <p className="font-mono text-[13px]">
+            <span aria-hidden>★ </span>
+            {formatRating(vendor.rating.average)}
+            <span className="sr-only"> out of 5</span>
+            <span className="text-slate">
+              {" "}
+              · {vendor.rating.count === 1 ? "1 review" : `${vendor.rating.count} reviews`}
+              {vendor.rating.verified > 0 && ` · ${vendor.rating.verified} verified`}
+            </span>
+          </p>
+        )}
         {vendor.excerpt && <p className="mt-1 text-[15px] text-slate">{vendor.excerpt}</p>}
         {band && (
           <p className="mt-auto pt-2 font-mono text-sm">

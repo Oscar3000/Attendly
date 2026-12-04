@@ -1,5 +1,6 @@
 /**
- * Request schemas for the public forms on a vendor's page: inquiries (T-811) and reports (T-813)
+ * Request schemas for the public forms on a vendor's page: inquiries (T-811), reports (T-813)
+ * and reviews (T-817)
  */
 import "server-only";
 import { z } from "zod";
@@ -18,6 +19,7 @@ import {
   REPORT_REASONS,
   type ReportReason,
 } from "@/lib/vendor-reports";
+import { REVIEW_TEXT_MAX, REVIEW_TEXT_MIN } from "@/lib/vendor-reviews";
 
 const optional = (max: number) =>
   z
@@ -102,3 +104,39 @@ export const reportSchema = z.object({
 });
 
 export type ReportInput = z.infer<typeof reportSchema>;
+
+// POST /api/vendors/[slug]/reviews (T-817): about an Attendly event of the author's
+// (`eventVendorId`), or a hire outside Attendly, which says when and what kind of event
+export const reviewSchema = z
+  .object({
+    rating: z.coerce
+      .number()
+      .int("Choose a rating")
+      .min(1, "Choose a rating")
+      .max(5, "Choose a rating"),
+    text: z
+      .string()
+      .trim()
+      .min(REVIEW_TEXT_MIN, "Tell others a little more about how it went")
+      .max(REVIEW_TEXT_MAX, `Keep it under ${REVIEW_TEXT_MAX} characters`),
+    eventVendorId: optional(64),
+    eventDate: z
+      .union([z.iso.date("Enter a date"), z.literal("")])
+      .optional()
+      .transform((value) => value || null),
+    eventType: z
+      .union([z.enum(["WEDDING", "BIRTHDAY", "CORPORATE", "OTHER"]), z.literal("")])
+      .optional()
+      .transform((value) => value || null),
+  })
+  .superRefine((input, ctx) => {
+    if (input.eventVendorId) return;
+    if (!input.eventDate) {
+      ctx.addIssue({ code: "custom", path: ["eventDate"], message: "When was your event?" });
+    }
+    if (!input.eventType) {
+      ctx.addIssue({ code: "custom", path: ["eventType"], message: "What kind of event was it?" });
+    }
+  });
+
+export type ReviewInput = z.infer<typeof reviewSchema>;
