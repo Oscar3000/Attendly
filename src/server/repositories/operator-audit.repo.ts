@@ -108,7 +108,9 @@ export const operatorAuditRepo = {
 
 // The console page a row's target opens, or null while that kind of target has no page
 // (reviews come with T-817)
-export function auditTargetHref(row: Pick<AuditRow, "targetType" | "targetId" | "action">) {
+export function auditTargetHref(
+  row: Pick<AuditRow, "targetType" | "targetId" | "action"> & { metadata?: AuditRow["metadata"] },
+) {
   switch (row.targetType) {
     case "USER":
       return `/dashboard/operator/users/${row.targetId}`;
@@ -124,6 +126,13 @@ export function auditTargetHref(row: Pick<AuditRow, "targetType" | "targetId" | 
       return "/dashboard/operator/placements";
     case "REPORT":
       return `/dashboard/operator/reports?id=${row.targetId}`;
+    case "REVIEW": {
+      // On the vendor's console page (T-817c), whose id the row's metadata keeps
+      const vendorId = (row.metadata as { vendorId?: unknown } | null | undefined)?.vendorId;
+      return typeof vendorId === "string"
+        ? `/dashboard/operator/vendors/${vendorId}#review-${row.targetId}`
+        : null;
+    }
     default:
       return null;
   }

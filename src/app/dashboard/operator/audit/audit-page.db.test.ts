@@ -184,9 +184,17 @@ describe("auditTargetHref", () => {
     expect(
       auditTargetHref({ targetType: "REPORT", targetId: "r1", action: "report.resolve" }),
     ).toBe("/dashboard/operator/reports?id=r1");
-    // Reviews have no page until T-817
+    // A review is on its vendor's console page (T-817c)
     expect(
-      auditTargetHref({ targetType: "REVIEW", targetId: "v1", action: "review.hide" }),
+      auditTargetHref({
+        targetType: "REVIEW",
+        targetId: "rv1",
+        action: "review.hide",
+        metadata: { vendorId: "vd1" },
+      }),
+    ).toBe("/dashboard/operator/vendors/vd1#review-rv1");
+    expect(
+      auditTargetHref({ targetType: "REVIEW", targetId: "rv1", action: "review.hide" }),
     ).toBeNull();
   });
 });

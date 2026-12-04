@@ -358,3 +358,19 @@ export function reviewReplyEmail(to: string, businessName: string, vendorUrl: st
     "Vendors can reply once to each review. You're getting this because you reviewed them.",
   );
 }
+
+// To the staff who handle reports (T-817c): a run of reviews from brand-new accounts
+export function newAccountReviewsEmail(
+  to: string,
+  businessName: string,
+  consoleUrl: string,
+): Email {
+  return linkEmail(
+    to,
+    `Reviews to check: ${businessName}`,
+    `${businessName} got several reviews this week from accounts created that same week. They may be genuine (a host's friends) or not; they're marked "New accounts" in the console.`,
+    "Check the reviews",
+    consoleUrl,
+    "You're getting this because your staff role resolves reports. Hide a review only with a reason its author can read.",
+  );
+}

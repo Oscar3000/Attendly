@@ -86,6 +86,13 @@ export function VendorReviews({
             <ul className="grid gap-3">
               {reviews.map((review) => (
                 <li key={review.id} className="rounded-[22px] bg-card p-6">
+                  {review.hidden && (
+                    // Only ever the viewer's own review (T-817c)
+                    <p className="mb-3 rounded-xl bg-paper p-3 text-[15px]">
+                      <span className="font-semibold">Only you can see this review.</span> Attendly
+                      hid it: {review.hiddenReason}
+                    </p>
+                  )}
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <Stars rating={review.rating} />
                     {review.verified && (
