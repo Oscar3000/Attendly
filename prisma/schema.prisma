@@ -168,6 +168,8 @@ model Event {
   vendorBookings  VendorBooking[]
   // Inquiries a host sent about this event (T-811)
   vendorInquiries VendorInquiry[]
+  // Vendors the host attached (T-812)
+  vendors         EventVendor[]
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
@@ -415,6 +417,8 @@ model VendorProfile {
   placements          VendorPlacement[]
   bookings            VendorBooking[]
   inquiries           VendorInquiry[]
+  // Events hosts attached this vendor to (T-812)
+  eventLinks          EventVendor[]
   createdAt           DateTime           @default(now())
   updatedAt           DateTime           @updatedAt
 
@@ -508,6 +512,8 @@ model VendorBooking {
   status    VendorBookingStatus @default(CONFIRMED)
   // Private to the vendor
   notes     String?
+  // The event attachment it came from (T-812), whose status it follows
+  eventLink EventVendor?
   // The inquiry it was added from (T-811), once per inquiry
   inquiryId String?             @unique
   inquiry   VendorInquiry?      @relation(fields: [inquiryId], references: [id], onDelete: SetNull)
@@ -558,4 +564,35 @@ model VendorInquiry {
   @@index([eventId])
   @@index([fromUserId])
   @@map("vendor_inquiries")
+}
+
+enum EventVendorStatus {
+  INVITED
+  ACCEPTED
+  DECLINED
+
+  @@map("event_vendor_status")
+}
+
+// A vendor a host attached to their event (T-812). Attaching puts a TENTATIVE booking in the
+// vendor's calendar; the vendor accepts (CONFIRMED) or declines (CANCELLED) it, which updates
+// both. The vendor sees the event's title, date, venue and, once accepted, its headcount
+model EventVendor {
+  id        String            @id @default(cuid())
+  eventId   String
+  event     Event             @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  vendorId  String
+  vendor    VendorProfile     @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  // Free text: "Photographer", "Day-of coordinator"
+  role      String?
+  status    EventVendorStatus @default(INVITED)
+  // The booking attaching made; the vendor may delete it from their calendar
+  bookingId String?           @unique
+  booking   VendorBooking?    @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  @@unique([eventId, vendorId])
+  @@index([vendorId])
+  @@map("event_vendors")
 }

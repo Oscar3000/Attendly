@@ -16,8 +16,9 @@ export const invitationApi = createApi({
     "EventMetrics",
     "DoorLinks",
     "CheckIns",
-    // The vendor calendar (T-810)
+    // The vendor calendar (T-810), and an event's vendors (T-812)
     "VendorBookings",
+    "EventVendors",
   ],
   endpoints: () => ({}),
 });

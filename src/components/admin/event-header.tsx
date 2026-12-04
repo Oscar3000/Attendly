@@ -28,6 +28,7 @@ export function EventHeader({ eventId, slug, title, details, countdown }: EventH
   const tabs = [
     { href: `${base}/check-in`, label: "Scanner" },
     { href: `${base}/door-helpers`, label: "Door helpers" },
+    { href: `${base}/vendors`, label: "Vendors" },
     { href: `${base}/settings`, label: "Settings" },
   ];
   // Pages without a tab of their own, like adding a guest, belong to Overview
