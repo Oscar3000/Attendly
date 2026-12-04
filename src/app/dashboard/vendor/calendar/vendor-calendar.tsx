@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import {
   useDeleteVendorBookingMutation,
   useGetVendorBookingsQuery,
+  useRespondToEventBookingMutation,
   useSetVendorAvailabilityMutation,
   useUpdateVendorBookingMutation,
   type BookingForm as BookingFormValues,
@@ -100,6 +101,7 @@ export function VendorCalendar({
     to: addDays(today, UPCOMING_DAYS),
   });
   const [update, { isLoading: updating }] = useUpdateVendorBookingMutation();
+  const [respondTo, { isLoading: responding }] = useRespondToEventBookingMutation();
   const [remove, { isLoading: removing }] = useDeleteVendorBookingMutation();
   const [saveAvailability, { isLoading: savingAvailability }] = useSetVendorAvailabilityMutation();
 
@@ -138,6 +140,17 @@ export function VendorCalendar({
         ? `${verb}. Also booked that day: ${sameDay.map(({ title }) => title).join(", ")}. Check you can be in both places.`
         : `${verb}.`,
     );
+  };
+
+  // An event booking's answer goes through the host's event, so both sides change (T-812)
+  const respond = async (booking: VendorBookingInfo, accept: boolean) => {
+    if (!accept && !window.confirm(`Decline "${booking.title}"? The host will be told.`)) return;
+    try {
+      await respondTo({ id: booking.id, accept }).unwrap();
+      setToast(accept ? "Accepted. The host has been told." : "Declined. The host has been told.");
+    } catch {
+      setToast("Couldn't send your answer. Please try again.");
+    }
   };
 
   const setStatus = async (booking: VendorBookingInfo, status: BookingStatus) => {
@@ -328,22 +341,65 @@ export function VendorCalendar({
                     <span className="ml-2 text-sm text-mist">From an Attendly event</span>
                   )}
                 </p>
+                {selected.eventLink && (
+                  <div className="mt-4 rounded-[14px] bg-graphite p-3.5 text-[15px]">
+                    <p className="font-mono text-xs text-mist">
+                      Attendly event
+                      {selected.eventLink.headcount !== null &&
+                        ` · ${selected.eventLink.headcount} confirmed ${selected.eventLink.headcount === 1 ? "guest" : "guests"}`}
+                    </p>
+                    <p className="mt-1.5 text-mist">
+                      {selected.eventLink.status === "INVITED"
+                        ? `The host added you${selected.eventLink.role ? ` as "${selected.eventLink.role}"` : ""}. Accept or decline: they'll be told.`
+                        : selected.eventLink.status === "ACCEPTED"
+                          ? `You accepted${selected.eventLink.role ? ` as "${selected.eventLink.role}"` : ""}. You see the date, venue and headcount, never the guest list.`
+                          : "You declined this event."}
+                    </p>
+                  </div>
+                )}
                 {selected.notes && (
                   <p className="mt-4 rounded-[14px] bg-graphite p-3.5 text-[15px] whitespace-pre-line">
                     {selected.notes}
                   </p>
                 )}
                 <div className="mt-5 flex flex-wrap gap-2">
-                  {(selected.status === "INQUIRY" || selected.status === "TENTATIVE") && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="light"
-                      loading={updating}
-                      onClick={() => void setStatus(selected, "CONFIRMED")}
-                    >
-                      Confirm
-                    </Button>
+                  {selected.eventLink ? (
+                    <>
+                      {selected.eventLink.status !== "ACCEPTED" && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="light"
+                          loading={responding}
+                          onClick={() => void respond(selected, true)}
+                        >
+                          Accept
+                        </Button>
+                      )}
+                      {selected.eventLink.status !== "DECLINED" && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          disabled={responding}
+                          onClick={() => void respond(selected, false)}
+                        >
+                          Decline
+                        </Button>
+                      )}
+                    </>
+                  ) : (
+                    (selected.status === "INQUIRY" || selected.status === "TENTATIVE") && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="light"
+                        loading={updating}
+                        onClick={() => void setStatus(selected, "CONFIRMED")}
+                      >
+                        Confirm
+                      </Button>
+                    )
                   )}
                   <Button
                     type="button"
@@ -353,7 +409,7 @@ export function VendorCalendar({
                   >
                     Edit
                   </Button>
-                  {selected.status !== "CANCELLED" ? (
+                  {selected.eventLink ? null : selected.status !== "CANCELLED" ? (
                     <button
                       type="button"
                       disabled={updating}

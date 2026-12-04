@@ -55,6 +55,9 @@ const ROUTE_POLICY: Record<
   "/api/events/[eventId]/check-ins/[checkInId]": { DELETE: "victim" },
   "/api/events/[eventId]/door-links": { GET: "victim", POST: "victim" },
   "/api/events/[eventId]/door-links/[linkId]": { DELETE: "victim" },
+  // An event's vendors (T-812)
+  "/api/events/[eventId]/vendors": { GET: "victim", POST: "victim" },
+  "/api/events/[eventId]/vendors/[id]": { PATCH: "victim", DELETE: "victim" },
   // A door helper link for the attacker's own event, scanning the victim's guest (T-507)
   "/api/door/[token]/check-in": { POST: "victim" },
   // Creating an event makes the caller its owner (T-310)
@@ -75,6 +78,8 @@ const ROUTE_POLICY: Record<
   // The caller's own calendar (T-810); bookings.db.test.ts attacks another vendor's bookings
   "/api/vendor/bookings": { GET: "victim", POST: "victim" },
   "/api/vendor/bookings/[id]": { PUT: "victim", DELETE: "victim" },
+  // Answering a host's event (T-812); event-vendors.db.test.ts attacks another vendor's booking
+  "/api/vendor/bookings/[id]/respond": { POST: "victim" },
   "/api/vendor/availability": { PUT: "victim" },
   // The caller's own inquiries (T-811); inquiries.db.test.ts attacks another vendor's
   "/api/vendor/inquiries/[id]": { PATCH: "victim" },
@@ -180,6 +185,9 @@ const BODIES: Partial<Record<string, unknown | ((victim: { token: string }) => u
   },
   "PUT /api/vendor/availability": { show: true },
   "PATCH /api/vendor/inquiries/[id]": { status: "ARCHIVED" },
+  "POST /api/events/[eventId]/vendors": { slug: "intruders-vendor" },
+  "PATCH /api/events/[eventId]/vendors/[id]": { role: "Hacked" },
+  "POST /api/vendor/bookings/[id]/respond": { accept: true },
   "POST /api/door/[token]/check-in": ({ token }: { token: string }) => ({ code: token }),
   "POST /api/events/[eventId]/check-in": ({ token }: { token: string }) => ({ code: token }),
 };

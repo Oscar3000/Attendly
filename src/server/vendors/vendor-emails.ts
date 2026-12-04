@@ -151,3 +151,60 @@ export function inquiryReceiptEmail(to: string, businessName: string, vendorUrl:
     "If you didn't send this, someone used your email address on Attendly; you can ignore it.",
   );
 }
+
+const CALENDAR_URL = () => absoluteUrl("/dashboard/vendor/calendar");
+
+// To the vendor (T-812): a host attached them to an event, waiting in their calendar
+export function attachedEmail(
+  to: string,
+  details: {
+    hostName: string;
+    eventTitle: string;
+    when: string;
+    venue: string | null;
+    role: string | null;
+  },
+): Email {
+  const as = details.role ? ` as ${details.role}` : "";
+  const where = details.venue ? ` at ${details.venue}` : "";
+  return linkEmail(
+    to,
+    `${details.hostName} added you to ${details.eventTitle}`,
+    `${details.hostName} added you${as} to ${details.eventTitle}, ${details.when}${where}. It's in your calendar as tentative: accept or decline it there.`,
+    "Open your calendar",
+    CALENDAR_URL(),
+    "You'll see the event's date, venue and headcount once you accept. Never its guest list.",
+  );
+}
+
+// To the vendor (T-812): the host took them off the event
+export function detachedEmail(
+  to: string,
+  details: { hostName: string; eventTitle: string },
+): Email {
+  return linkEmail(
+    to,
+    `${details.hostName} removed you from ${details.eventTitle}`,
+    `${details.hostName} removed you from ${details.eventTitle}. We marked the booking cancelled in your calendar.`,
+    "Open your calendar",
+    CALENDAR_URL(),
+    "If you think this is a mistake, contact the host directly.",
+  );
+}
+
+// To the host (T-812): the vendor answered
+export function vendorAnsweredEmail(
+  to: string,
+  details: { businessName: string; eventTitle: string; accepted: boolean; eventUrl: string },
+): Email {
+  return linkEmail(
+    to,
+    `${details.businessName} ${details.accepted ? "accepted" : "declined"} ${details.eventTitle}`,
+    details.accepted
+      ? `${details.businessName} accepted your invitation to work at ${details.eventTitle}.`
+      : `${details.businessName} declined your invitation to work at ${details.eventTitle}. You can find another vendor in the directory.`,
+    "See your event's vendors",
+    details.eventUrl,
+    "Vendors on your event see its date, venue and headcount, never your guest list.",
+  );
+}

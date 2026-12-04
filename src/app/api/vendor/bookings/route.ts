@@ -9,6 +9,7 @@
 import { NextResponse } from "next/server";
 import { handleRoute } from "@/server/http/errors";
 import { parseBody, parseQuery } from "@/server/http/validate";
+import { eventVendorRepo } from "@/server/repositories/event-vendor.repo";
 import { vendorBookingRepo } from "@/server/repositories/vendor-booking.repo";
 import { bookingRangeSchema, bookingSchema } from "@/server/validation/vendor-booking.schemas";
 import { requireVendorProfile } from "@/server/vendors/require-vendor-profile";
@@ -20,7 +21,13 @@ export const GET = handleRoute(async (request) => {
   const { from, to } = parseQuery(request, bookingRangeSchema);
   const bounds = dateRangeBounds(from, to);
   const bookings = await vendorBookingRepo.listBetween(profile.id, bounds.from, bounds.to);
-  return NextResponse.json({ bookings: bookings.map(bookingJson) });
+  const links = await eventVendorRepo.linksForBookings(
+    profile.id,
+    bookings.filter(({ eventId }) => eventId).map(({ id }) => id),
+  );
+  return NextResponse.json({
+    bookings: bookings.map((booking) => bookingJson(booking, links.get(booking.id) ?? null)),
+  });
 });
 
 export const POST = handleRoute(async (request) => {

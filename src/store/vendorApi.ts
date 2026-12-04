@@ -101,6 +101,12 @@ export interface VendorBookingInfo {
   status: BookingStatus;
   notes: string | null;
   eventId: string | null;
+  // A host attached the vendor to this event (T-812)
+  eventLink: {
+    status: "INVITED" | "ACCEPTED" | "DECLINED";
+    role: string | null;
+    headcount: number | null;
+  } | null;
 }
 
 // What the booking form sends: times as datetime-local values on `timezone`
@@ -201,6 +207,17 @@ export const vendorApi = invitationApi.injectEndpoints({
       query: (id) => ({ url: `vendor/bookings/${encodeURIComponent(id)}`, method: "DELETE" }),
       invalidatesTags: ["VendorBookings"],
     }),
+    // Accept or decline a host's event (T-812)
+    respondToEventBooking: builder.mutation<{ accepted: boolean }, { id: string; accept: boolean }>(
+      {
+        query: ({ id, accept }) => ({
+          url: `vendor/bookings/${encodeURIComponent(id)}/respond`,
+          method: "POST",
+          body: { accept },
+        }),
+        invalidatesTags: ["VendorBookings"],
+      },
+    ),
     setVendorAvailability: builder.mutation<{ show: boolean }, boolean>({
       query: (show) => ({ url: "vendor/availability", method: "PUT", body: { show } }),
     }),
@@ -250,6 +267,7 @@ export const {
   useUpdateVendorBookingMutation,
   useDeleteVendorBookingMutation,
   useSetVendorAvailabilityMutation,
+  useRespondToEventBookingMutation,
   useSendVendorInquiryMutation,
   useSetInquiryStatusMutation,
   useAddInquiryToCalendarMutation,
