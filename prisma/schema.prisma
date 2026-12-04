@@ -72,6 +72,9 @@ model User {
   confirmedPlacementOrders PlacementOrder[]
   // Inquiries this account sent to vendors while signed in (T-811)
   sentInquiries     VendorInquiry[]
+  // Reports this account made while signed in, and those it decided as an operator (T-707)
+  reportsMade       Report[]          @relation("ReportReporter")
+  reportsDecided    Report[]          @relation("ReportDecider")
 
   @@unique([email])
   @@map("users")
@@ -646,4 +649,47 @@ model EventVendor {
   @@unique([eventId, vendorId])
   @@index([vendorId])
   @@map("event_vendors")
+}
+
+// What a report is about (T-707): a vendor listing now, reviews with T-817
+enum ReportTargetType {
+  VENDOR
+
+  @@map("report_target_type")
+}
+
+// NEW waits in the queue; an operator RESOLVES it (acted on it) or DISMISSES it (nothing wrong)
+enum ReportStatus {
+  NEW
+  RESOLVED
+  DISMISSED
+
+  @@map("report_status")
+}
+
+// Someone flagged a listing (T-707, replacing T-813's email). The target is a type and an id,
+// not a foreign key, so a report outlives a deleted listing
+model Report {
+  id              String           @id @default(cuid())
+  // The reporter's account, when they were signed in
+  reporterUserId  String?
+  reporter        User?            @relation("ReportReporter", fields: [reporterUserId], references: [id], onDelete: SetNull)
+  // Lowercased; the reporter is emailed the outcome when they gave one
+  reporterEmail   String?
+  targetType      ReportTargetType
+  targetId        String
+  // A value from REPORT_REASONS (src/lib/vendor-reports.ts)
+  reason          String
+  details         String
+  status          ReportStatus     @default(NEW)
+  // The operator's note on what they did; staff only, the reporter never sees it
+  resolution      String?
+  decidedAt       DateTime?
+  decidedByUserId String?
+  decidedBy       User?            @relation("ReportDecider", fields: [decidedByUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime         @default(now())
+
+  @@index([status, createdAt])
+  @@index([targetType, targetId])
+  @@map("reports")
 }

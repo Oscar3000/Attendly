@@ -15,13 +15,18 @@ import type { BanFormState } from "@/app/dashboard/operator/users/actions";
 export function PendingButton({
   children,
   variant,
+  name,
+  value,
 }: {
   children: string;
   variant: "secondary" | "danger" | "outline" | "light";
+  // For a form with more than one submit button: which one was pressed
+  name?: string;
+  value?: string;
 }) {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" size="sm" variant={variant} loading={pending}>
+    <Button type="submit" size="sm" variant={variant} loading={pending} name={name} value={value}>
       {children}
     </Button>
   );

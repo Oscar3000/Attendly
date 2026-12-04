@@ -65,15 +65,15 @@ describe("the console layout", () => {
     expect(page).toContain("Leave console");
     expect(page).toContain('aria-current="page"');
     expect(page).toContain("Overview");
-    // Users (T-703), Vendors (T-813), Placements (T-809) and Audit (T-705) are open to support;
-    // Verifications (T-806) are for those who verify, Staff (T-704) is owner only; other
-    // sections are left out until their ticket builds them
+    // Users (T-703), Vendors (T-813), Placements (T-809), Reports (T-707) and Audit (T-705) are
+    // open to support; Verifications (T-806) are for those who verify, Staff (T-704) is owner only
     expect(page).toContain('href="/dashboard/operator/users"');
     expect(page).toContain('href="/dashboard/operator/vendors"');
     expect(page).toContain('href="/dashboard/operator/placements"');
+    expect(page).toContain('href="/dashboard/operator/reports"');
     expect(page).toContain('href="/dashboard/operator/audit"');
-    for (const later of ["Verifications", "Reports", "Staff"]) {
-      expect(page).not.toContain(`>${later}<`);
+    for (const hidden of ["Verifications", "Staff"]) {
+      expect(page).not.toContain(`>${hidden}<`);
     }
     expect(page).toContain("content");
   });

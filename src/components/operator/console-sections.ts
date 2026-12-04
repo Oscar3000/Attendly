@@ -27,6 +27,7 @@ export const CONSOLE_SECTIONS: ConsoleSection[] = [
     label: "Placements",
     permission: { placement: ["read"] },
   },
+  { href: "/dashboard/operator/reports", label: "Reports", permission: { report: ["read"] } },
   { href: "/dashboard/operator/staff", label: "Staff", permission: { staff: ["manage"] } },
   { href: "/dashboard/operator/audit", label: "Audit", permission: { audit: ["read"] } },
 ];

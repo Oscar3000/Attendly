@@ -22,8 +22,8 @@ Goal: turn Attendly from a single hard-coded wedding into a product any host can
 | 4     | Remove hard-coded content / theming                     | T-401 – T-410   | ✅ Done     |
 | 5     | Guest tickets & door check-in                           | T-501 – T-510   | ✅ Done     |
 | 6     | App redesign                                            | T-601 – T-622   | ✅ Done     |
-| 7     | Operator console (staff role, users, audit)             | T-701 – T-707   | In progress |
-| 8     | Vendors (directory, verification, calendar, placements) | T-801 – T-818   | Not started |
+| 7     | Operator console (staff role, users, audit)             | T-701 – T-707   | ✅ Done     |
+| 8     | Vendors (directory, verification, calendar, placements) | T-801 – T-818   | In progress |
 | 9     | Product features                                        | T-901 – T-911   | Not started |
 | 10    | Ops, compliance, launch                                 | T-1001 – T-1010 | Not started |
 | 11    | Billing                                                 | T-1101 – T-1105 | Not started |
@@ -913,12 +913,13 @@ The Overview page gets numbers for the last 30 days against the 30 before: sign-
 - **Files:** ~6
 - **As built:** in two PRs. The first (#95) put sign-ups, events, invitations, replies (from `Invitation.respondedAt`, added for this) and check-ins on the Overview as `MetricTile`s. The second, after Phase 8, adds inquiries (by when they were sent) and placement revenue (PAID orders' `amount` by `paidAt`, a tile per currency, formatted with `formatMoney()`; refunds are bank transfers noted in the audit log, so they aren't taken off) as tiles, and a "Vendors now" row with two states rather than periods: profiles by status, each linking to `/dashboard/operator/vendors?status=`, and placements running now (paid, free, and the vendors they cover), linking to Placements. All in `platformMetricsRepo` (`overview()`, `placementRevenue()`, `vendorsByStatus()`, `activePlacements()`); every role sees them.
 
-### T-707 · Reports queue · S
+### ✅ T-707 · Reports queue · S
 
 A `Report` table (reporterUserId?, reporterEmail, targetType, targetId, reason, status NEW | RESOLVED | DISMISSED, resolution?, createdAt) replacing the email from "Report this listing" (T-813), with a queue at `/dashboard/operator/reports` that links to the target and offers the matching action (suspend the vendor, hide the review). Resolving is audited; the reporter gets a short email.
 
 - **Depends on:** T-702, T-813
 - **Files:** ~7
+- **As built:** migration `20261206120000_add_reports`: `Report` (`reports`: `reporterUserId?` → User set null, recorded when the reporter is signed in; `reporterEmail?` lowercased, since anonymous reports stay allowed; `targetType` (`ReportTargetType`, VENDOR only until T-817 adds REVIEW) and `targetId` without a foreign key, so a report outlives a deleted listing; `reason` (a `REPORT_REASONS` value), `details`, `status`, `resolution?`, `decidedAt?`, `decidedByUserId?` → User set null; a CHECK that a decided report has a note and a time and a new one has neither). `POST /api/vendors/[slug]/reports` now stores the report, then still emails the staff with `report: ["resolve"]`, the link pointing at the report in the queue rather than the vendor. `/dashboard/operator/reports` (Reports in the console nav, `report: ["read"]`, so every role): New / Resolved / Dismissed tabs (new oldest first, with the count), `?id=` for one report (the audit trail and staff emails link there) and `?vendor=` for every report about one listing; each card shows the listing and its status, links to the vendor's console page (where suspend and revoke live) and public page, notes other new reports about the same listing, the reason, details and reporter. Resolve or Dismiss with a staff-only note is one server action (`report: ["resolve"]`) through `reportRepo.decide()`: only a NEW report can be decided (two operators can't both), an operator can't decide a report about their own business, and the decision is audited in the same transaction (`report.resolve` / `report.dismiss`, the note, the listing and reason in metadata). The reporter, when they left an address, is emailed that it was looked at and whether action was taken, never the note. The operator vendor page links "N new reports about this listing". "Hide the review" waits for reviews (T-817).
 
 ---
 

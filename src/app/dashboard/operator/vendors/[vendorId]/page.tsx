@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireOperator } from "@/server/auth/require-operator";
+import { reportRepo } from "@/server/repositories/report.repo";
 import {
   REVOCABLE,
   SUSPENDABLE,
@@ -29,6 +30,7 @@ export default async function OperatorVendorPage({
   const operator = await requireOperator({ vendor: ["read"] });
   const vendor = await operatorVendorRepo.findById((await params).vendorId);
   if (!vendor) notFound();
+  const newReports = await reportRepo.countNew(vendor.profile.id);
   const { profile } = vendor;
   const canSuspend = roleHasPermission(operator.role, { vendor: ["suspend"] });
   const canRevoke = roleHasPermission(operator.role, { vendor: ["verify"] });
@@ -82,6 +84,14 @@ export default async function OperatorVendorPage({
           </Link>{" "}
           <span className="text-slate">(operators see it in any status, as a preview)</span>
         </p>
+
+        {newReports > 0 && (
+          <p className="font-semibold">
+            <Link href={`/dashboard/operator/reports?vendor=${profile.id}`} className="underline">
+              {newReports} new {newReports === 1 ? "report" : "reports"} about this listing
+            </Link>
+          </p>
+        )}
 
         {profile.status === "SUSPENDED" && profile.suspensionReason && (
           <section
