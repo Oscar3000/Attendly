@@ -11,7 +11,8 @@ export const metadata: Metadata = { title: "Calendar · Attendly" };
 
 /**
  * The vendor's calendar (T-810): bookings by month and the next 90 days, added by hand so gigs
- * from outside Attendly count too. Any vendor can use it, verified or not
+ * from outside Attendly count too, and a feed to subscribe to from a calendar app (T-816). Any
+ * vendor can use it, verified or not
  */
 export default async function VendorCalendarPage() {
   const { profile } = await requireVendorProfile();
@@ -37,6 +38,7 @@ export default async function VendorCalendarPage() {
           timeZone={timeZone}
           timeZones={listTimeZones()}
           showAvailability={profile.showAvailability}
+          feedCreatedAt={profile.calendarFeedCreatedAt?.toISOString() ?? null}
         />
       </div>
     </main>
