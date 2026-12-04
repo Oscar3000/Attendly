@@ -254,6 +254,19 @@ export const vendorApi = invitationApi.injectEndpoints({
       }),
       invalidatesTags: ["VendorBookings"],
     }),
+    // Placement orders (T-814a): order months, or cancel one before paying
+    createPlacementOrder: builder.mutation<
+      { order: { id: string; reference: string } },
+      { category: VendorCategory; months: number; startNextMonth: boolean }
+    >({
+      query: (body) => ({ url: "vendor/placement-orders", method: "POST", body }),
+    }),
+    cancelPlacementOrder: builder.mutation<unknown, string>({
+      query: (id) => ({
+        url: `vendor/placement-orders/${encodeURIComponent(id)}`,
+        method: "DELETE",
+      }),
+    }),
     setVendorPublished: builder.mutation<{ vendor: OwnVendorProfile }, boolean>({
       query: (published) => ({
         url: "vendor/profile/publish",
@@ -283,4 +296,6 @@ export const {
   useReportVendorListingMutation,
   useSetInquiryStatusMutation,
   useAddInquiryToCalendarMutation,
+  useCreatePlacementOrderMutation,
+  useCancelPlacementOrderMutation,
 } = vendorApi;

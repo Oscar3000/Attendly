@@ -5,7 +5,9 @@
  * between the check and the write
  *
  * Status moves (docs/decisions/vendors.md):
- * - suspend: any status but DRAFT -> SUSPENDED, with a reason the vendor sees
+ * - suspend: any status but DRAFT -> SUSPENDED, with a reason the vendor sees; their placements
+ *   end with it (T-814a): running ones end now, upcoming ones are removed. Refunds happen at
+ *   the bank or provider, noted in the audit log
  * - reinstate: SUSPENDED -> VERIFIED, or DRAFT for a profile that was never verified (so a
  *   suspension can't skip verification)
  * - revoke: VERIFIED or PUBLISHED -> PENDING_REVIEW (back in the verification queue)
@@ -78,6 +80,8 @@ async function moderate(
   action: `vendor.${string}`,
   change: (from: VendorStatus) => Prisma.VendorProfileUpdateInput,
   note?: string,
+  // More to change under the same lock; what it returns goes in the audit metadata
+  alsoChange?: (tx: Prisma.TransactionClient) => Promise<Prisma.InputJsonObject>,
 ): Promise<ModerationResult> {
   return prisma.$transaction(async (tx): Promise<ModerationResult> => {
     const status = await lockVendorProfile(tx, id);
@@ -90,6 +94,7 @@ async function moderate(
     });
     if (owner.userId === operator.user.id) return { ok: false, reason: "own" };
     const profile = await tx.vendorProfile.update({ where: { id }, data: change(status) });
+    const extra = alsoChange ? await alsoChange(tx) : {};
     await recordOperatorAction(tx, operator, {
       targetType: "VENDOR",
       targetId: id,
@@ -100,10 +105,66 @@ async function moderate(
         slug: profile.slug,
         from: status,
         to: profile.status,
+        ...extra,
       },
     });
     return { ok: true, profile };
   });
+}
+
+/**
+ * End every placement the vendor has from `now` on: running ones end now (their rows stay,
+ * dated), upcoming ones are deleted. Returns what changed, paid months listed so the refund
+ * can be worked out from the audit row
+ */
+async function endPlacements(
+  tx: Prisma.TransactionClient,
+  vendorId: string,
+  now: Date,
+): Promise<Prisma.InputJsonObject> {
+  const placements = await tx.vendorPlacement.findMany({
+    where: { vendorId, endsAt: { gt: now } },
+    select: {
+      id: true,
+      category: true,
+      startsAt: true,
+      endsAt: true,
+      source: true,
+      paymentRef: true,
+      amountPaid: true,
+      currency: true,
+    },
+    orderBy: { startsAt: "asc" },
+  });
+  if (placements.length === 0) return {};
+  const running = placements.filter(({ startsAt }) => startsAt <= now);
+  const upcoming = placements.filter(({ startsAt }) => startsAt > now);
+  if (running.length > 0) {
+    await tx.vendorPlacement.updateMany({
+      where: { id: { in: running.map(({ id }) => id) } },
+      data: { endsAt: now },
+    });
+  }
+  if (upcoming.length > 0) {
+    await tx.vendorPlacement.deleteMany({ where: { id: { in: upcoming.map(({ id }) => id) } } });
+  }
+  return {
+    placementsEnded: placements.map((placement) => ({
+      id: placement.id,
+      category: placement.category,
+      source: placement.source,
+      startsAt: placement.startsAt.toISOString(),
+      endsAt: placement.endsAt.toISOString(),
+      outcome: placement.startsAt <= now ? "ended" : "cancelled",
+      ...(placement.source === "PAID"
+        ? {
+            paymentRef: placement.paymentRef,
+            amountPaid: placement.amountPaid,
+            currency: placement.currency,
+          }
+        : {}),
+    })),
+  };
 }
 
 export const operatorVendorRepo = {
@@ -177,8 +238,9 @@ export const operatorVendorRepo = {
     };
   },
 
-  // Off the directory and the homepage at once; the reason is shown to the vendor
-  async suspend(operator: AuditActor, id: string, reason: string) {
+  // Off the directory and the homepage at once, placements ended; the reason is shown to the
+  // vendor
+  async suspend(operator: AuditActor, id: string, reason: string, now = new Date()) {
     return moderate(
       operator,
       id,
@@ -186,6 +248,7 @@ export const operatorVendorRepo = {
       "vendor.suspend",
       () => ({ status: "SUSPENDED", suspensionReason: reason, publishedAt: null }),
       reason,
+      (tx) => endPlacements(tx, id, now),
     );
   },
 

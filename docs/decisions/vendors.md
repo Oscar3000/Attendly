@@ -42,7 +42,7 @@ A fixed Postgres enum, so filters, placement sales and URLs stay clean. The long
 
 - Labels and URL values live in `src/lib/vendor-categories.ts` (T-802), in this order, which is also the order of dropdowns and filters. The directory never shows an enum value.
 - A vendor picks **one primary category** and **up to two secondary** ones. Secondary categories can't repeat the primary or each other. The directory matches a category filter against all three; the primary is shown on cards.
-- **Placements** (T-809, T-814) can be bought in the primary or a secondary category, never in `OTHER`: a homepage tab called "Other" sells nothing. `OTHER` vendors still appear in the directory.
+- **Placements** (T-809, T-814a) can be bought in the primary or a secondary category, never in `OTHER`: a homepage tab called "Other" sells nothing. `OTHER` vendors still appear in the directory.
 - `specialty` is optional free text, up to 60 characters ("Small-chops", "Drone footage"). It's searched by `?q=` and shown under the category; it is never a filter.
 - **Adding a category** is a migration (`ALTER TYPE ... ADD VALUE`) plus a row in the table. Removing or renaming one is not done; relabel instead. Expect a few additions once the directory has real vendors, and decide them from `OTHER` specialties.
 - **Event types served** reuse the existing `EventType` enum (wedding, birthday, corporate, other). At least one is required, so the directory's `?eventType=` filter has something to match.
@@ -164,5 +164,5 @@ A banned account (T-703) hides its vendor profile from the directory, the homepa
 
 - **T-802:** `region` holds an ISO 3166-2 code and is required; `registrationNumber` is stored normalised; `src/lib/vendor-categories.ts` and `src/lib/vendor-countries.ts` (Nigeria only) come with the schema.
 - **T-806:** the document limits, response headers and retention rules above; a "Vendors" section in the privacy policy.
-- **T-809 / T-814:** no placements in `OTHER`.
+- **T-809 / T-814a:** no placements in `OTHER`.
 - Open question 1 in Phase 8 is answered with defaults here; the adviser's confirmation is still needed before T-806 ships.

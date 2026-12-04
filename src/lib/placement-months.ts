@@ -1,7 +1,7 @@
 /**
  * Placement months (T-809): a placement covers one calendar month, from midnight on the 1st to
  * midnight on the 1st of the next, on Lagos time (Attendly's launch market). Months are keyed
- * "2026-12". When placements are sold in other countries' time zones (T-814), this moves to
+ * "2026-12". When placements are sold in other countries' time zones, this moves to
  * the country table
  */
 import { utcToZonedLocal, zonedTimeToUtc } from "./timezones";

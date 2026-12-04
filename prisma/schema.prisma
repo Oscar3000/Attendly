@@ -68,6 +68,8 @@ model User {
   // Listings this account approved as an operator (T-806), and placements it created (T-809)
   verifiedVendors   VendorProfile[]   @relation("VendorVerifier")
   createdPlacements VendorPlacement[]
+  // Placement orders this account confirmed as paid, as an operator (T-814a)
+  confirmedPlacementOrders PlacementOrder[]
   // Inquiries this account sent to vendors while signed in (T-811)
   sentInquiries     VendorInquiry[]
 
@@ -417,6 +419,7 @@ model VendorProfile {
   images              VendorImage[]
   documents           VendorDocument[]
   placements          VendorPlacement[]
+  placementOrders     PlacementOrder[]
   bookings            VendorBooking[]
   inquiries           VendorInquiry[]
   // Events hosts attached this vendor to (T-812)
@@ -481,11 +484,57 @@ model VendorPlacement {
   currency        String?
   createdByUserId String?
   createdBy       User?                 @relation(fields: [createdByUserId], references: [id], onDelete: SetNull)
+  // PAID only: the order it was bought with (T-814a), one placement per month bought
+  orderId         String?
+  order           PlacementOrder?       @relation(fields: [orderId], references: [id], onDelete: SetNull)
   createdAt       DateTime              @default(now())
 
   @@index([category, startsAt, endsAt])
   @@index([vendorId])
+  @@index([orderId])
   @@map("vendor_placements")
+}
+
+enum PlacementOrderStatus {
+  AWAITING_PAYMENT
+  PAID
+  CANCELLED
+
+  @@map("placement_order_status")
+}
+
+// A vendor buying placement months (T-814a). Paid by bank transfer quoting `reference` until a
+// payment provider lands (T-814b); confirming it creates the PAID placements
+model PlacementOrder {
+  id                String               @id @default(cuid())
+  vendorId          String
+  vendor            VendorProfile        @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  // What the vendor quotes on the transfer, e.g. ATT-7K3QX2
+  reference         String               @unique
+  category          VendorCategory
+  months            Int
+  // Start on the 1st of next month rather than this month (from when the payment is confirmed)
+  startNextMonth    Boolean              @default(false)
+  // Minor units (kobo), at the price when ordered: amount = months * monthlyPrice
+  monthlyPrice      Int
+  amount            Int
+  currency          String
+  status            PlacementOrderStatus @default(AWAITING_PAYMENT)
+  // Past it the transfer instructions stop showing; an operator can still confirm a late payment
+  expiresAt         DateTime
+  // PAID: the bank's (later the provider's) reference, when, and who confirmed it
+  paymentRef        String?
+  paidAt            DateTime?
+  confirmedByUserId String?
+  confirmedBy       User?                @relation(fields: [confirmedByUserId], references: [id], onDelete: SetNull)
+  cancelledAt       DateTime?
+  placements        VendorPlacement[]
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  @@index([status, createdAt])
+  @@index([vendorId, createdAt])
+  @@map("placement_orders")
 }
 
 enum VendorBookingStatus {
