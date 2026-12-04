@@ -662,9 +662,10 @@ model EventVendor {
   @@map("event_vendors")
 }
 
-// What a report is about (T-707): a vendor listing now, reviews with T-817
+// What a report is about (T-707): a vendor listing, or one of its reviews (T-817d)
 enum ReportTargetType {
   VENDOR
+  REVIEW
 
   @@map("report_target_type")
 }

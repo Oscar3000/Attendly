@@ -12,9 +12,21 @@ export const REPORT_REASONS = [
 
 export type ReportReason = (typeof REPORT_REASONS)[number]["value"];
 
+// Reporting a review (T-817d): what can be wrong with one
+export const REVIEW_REPORT_REASONS = [
+  { value: "FAKE_REVIEW", label: "It's fake: they never hired this vendor" },
+  { value: "ABUSIVE", label: "It's abusive, hateful or a personal attack" },
+  { value: "PRIVATE_DETAILS", label: "It shares someone's private details" },
+  { value: "WRONG_VENDOR", label: "It's about a different business" },
+  { value: "OTHER", label: "Something else" },
+] as const;
+
+export type ReviewReportReason = (typeof REVIEW_REPORT_REASONS)[number]["value"];
+
 // Keeps a stored reason it doesn't know (from a later list) as it is
 export const reportReasonLabel = (value: string): string =>
-  REPORT_REASONS.find((reason) => reason.value === value)?.label ?? value;
+  [...REPORT_REASONS, ...REVIEW_REPORT_REASONS].find((reason) => reason.value === value)?.label ??
+  value;
 
 export const REPORT_DETAILS_MIN = 10;
 export const REPORT_DETAILS_MAX = 1000;

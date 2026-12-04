@@ -1,9 +1,11 @@
 "use server";
 
 /**
- * Deciding a listing report (T-707): resolve (acted on it) or dismiss (nothing wrong), with a
- * note for staff. The decision and its audit row are written together by reportRepo.decide();
- * the reporter, when they left an address, is emailed after
+ * Deciding a report (T-707): resolve (acted on it) or dismiss (nothing wrong), with a note for
+ * staff; or, for a review report, resolve by hiding the review (T-817d, owners and admins),
+ * the note becoming the reason the review's author sees. The decision and its audit rows are
+ * written together by reportRepo.decide(); the reporter, when they left an address, is emailed
+ * after
  */
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -18,7 +20,9 @@ export interface ReportFormState {
 }
 
 const inputSchema = z.object({
-  decision: z.enum(["RESOLVED", "DISMISSED"], { message: "Choose Resolve or Dismiss." }),
+  decision: z.enum(["RESOLVED", "DISMISSED", "HIDE_REVIEW"], {
+    message: "Choose Resolve or Dismiss.",
+  }),
   resolution: z
     .string()
     .trim()
@@ -30,6 +34,8 @@ const ERRORS = {
   missing: "This report no longer exists.",
   decided: "Someone already decided this report. Reload the queue.",
   own: "This report is about your own business. Another operator must decide it.",
+  "not-review": "Only a report about a review can hide one.",
+  "review-missing": "The review no longer exists. Resolve or dismiss the report instead.",
 } as const;
 
 export async function decideReport(
@@ -37,7 +43,7 @@ export async function decideReport(
   _state: ReportFormState,
   formData: FormData,
 ): Promise<ReportFormState> {
-  const operator = await requireOperator({ report: ["resolve"] });
+  let operator = await requireOperator({ report: ["resolve"] });
   const input = inputSchema.safeParse({
     decision: formData.get("decision"),
     resolution: formData.get("resolution") ?? "",
@@ -45,14 +51,34 @@ export async function decideReport(
   if (!input.success) return { error: input.error.issues[0]?.message ?? "Check the form." };
 
   const { decision, resolution } = input.data;
-  const result = await reportRepo.decide(operator, reportId, decision, resolution);
+  const hide = decision === "HIDE_REVIEW";
+  // Hiding is moderation, like suspending: owners and admins only
+  if (hide) operator = await requireOperator({ vendor: ["suspend"] });
+  const result = await reportRepo.decide(
+    operator,
+    reportId,
+    hide ? "RESOLVED" : decision,
+    resolution,
+    hide,
+  );
   if (!result.ok) return { error: ERRORS[result.reason] };
 
   if (result.reporterEmail) {
     await sendVendorEmails(
-      reportDecidedEmail(result.reporterEmail, result.businessName, decision === "RESOLVED"),
+      reportDecidedEmail(
+        result.reporterEmail,
+        result.businessName,
+        decision !== "DISMISSED",
+        result.targetType,
+      ),
     );
   }
   revalidatePath("/dashboard/operator/reports");
-  return { done: decision === "RESOLVED" ? "Resolved." : "Dismissed." };
+  return {
+    done: hide
+      ? "Review hidden, report resolved."
+      : decision === "RESOLVED"
+        ? "Resolved."
+        : "Dismissed.",
+  };
 }

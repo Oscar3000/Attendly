@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { HONEYPOT_FIELD } from "@/lib/vendor-inquiries";
-import { REPORT_DETAILS_MAX, REPORT_REASONS } from "@/lib/vendor-reports";
+import { REPORT_DETAILS_MAX, REPORT_REASONS, REVIEW_REPORT_REASONS } from "@/lib/vendor-reports";
 import { fieldErrorsFrom, selectClass } from "@/components/events/event-form";
 import { Button } from "@/components/ui/button";
 import { useReportVendorListingMutation } from "@/store/vendorApi";
@@ -10,10 +10,22 @@ import { useReportVendorListingMutation } from "@/store/vendorApi";
 type Field = "reason" | "details" | "email";
 
 /**
- * "Report this listing" (T-813), folded away at the foot of a vendor's page. Attendly's staff
- * get the report by email; the vendor isn't told who sent it
+ * "Report this listing" (T-813), folded away at the foot of a vendor's page, and "Report this
+ * review" (T-817d) under each review, with `review`. Attendly's staff get the report by email;
+ * the vendor and the review's author aren't told who sent it
  */
-export function ReportListing({ slug, businessName }: { slug: string; businessName: string }) {
+export function ReportListing({
+  slug,
+  businessName,
+  review,
+}: {
+  slug: string;
+  businessName: string;
+  // A review to report instead of the listing: its id and its author's shown name
+  review?: { id: string; authorName: string };
+}) {
+  const prefix = `report-${useId().replace(/:/g, "")}`;
+  const reasons = review ? REVIEW_REPORT_REASONS : REPORT_REASONS;
   const [reason, setReason] = useState("");
   const [details, setDetails] = useState("");
   const [email, setEmail] = useState("");
@@ -30,7 +42,13 @@ export function ReportListing({ slug, businessName }: { slug: string; businessNa
     try {
       await report({
         slug,
-        report: { reason, details, email, [HONEYPOT_FIELD]: honeypot },
+        report: {
+          reason,
+          details,
+          email,
+          ...(review ? { reviewId: review.id } : {}),
+          [HONEYPOT_FIELD]: honeypot,
+        },
       }).unwrap();
       setSent(true);
     } catch (error) {
@@ -42,16 +60,27 @@ export function ReportListing({ slug, businessName }: { slug: string; businessNa
     }
   };
 
-  const describedBy = (field: Field) => (errors[field] ? `report-${field}-error` : undefined);
+  const describedBy = (field: Field) => (errors[field] ? `${prefix}-${field}-error` : undefined);
 
   return (
-    <details className="mt-10 rounded-[22px] border-[1.5px] border-line bg-card px-6 py-4">
-      <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold">
-        Report this listing
+    <details
+      className={
+        review ? "mt-2" : "mt-10 rounded-[22px] border-[1.5px] border-line bg-card px-6 py-4"
+      }
+    >
+      <summary
+        className={
+          review
+            ? "inline-flex min-h-11 cursor-pointer items-center text-sm text-slate underline"
+            : "inline-flex min-h-11 cursor-pointer items-center font-semibold"
+        }
+      >
+        {review ? "Report this review" : "Report this listing"}
       </summary>
       {sent ? (
         <p role="status" className="mt-2 mb-2">
-          Thanks. Attendly&apos;s team will look into {businessName}
+          Thanks. Attendly&apos;s team will look into{" "}
+          {review ? `${review.authorName}'s review` : businessName}
           {email ? ` and may write to you at ${email}` : ""}.
         </p>
       ) : (
@@ -61,15 +90,16 @@ export function ReportListing({ slug, businessName }: { slug: string; businessNa
           className="mt-3 mb-2 flex max-w-[560px] flex-col gap-3.5"
         >
           <p className="text-[15px] text-slate">
-            Tell us if something about {businessName} looks wrong. We check every report; the vendor
-            isn&apos;t told who sent it.
+            {review
+              ? `Tell us what's wrong with ${review.authorName}'s review. We check every report; nobody is told who sent it.`
+              : `Tell us if something about ${businessName} looks wrong. We check every report; the vendor isn't told who sent it.`}
           </p>
           <div>
-            <label htmlFor="report-reason" className="mb-1.5 block text-[15px] font-semibold">
+            <label htmlFor={`${prefix}-reason`} className="mb-1.5 block text-[15px] font-semibold">
               What&apos;s wrong?
             </label>
             <select
-              id="report-reason"
+              id={`${prefix}-reason`}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               aria-invalid={errors.reason ? true : undefined}
@@ -77,24 +107,24 @@ export function ReportListing({ slug, businessName }: { slug: string; businessNa
               className={selectClass}
             >
               <option value="">Choose</option>
-              {REPORT_REASONS.map(({ value, label }) => (
+              {reasons.map(({ value, label }) => (
                 <option key={value} value={value}>
                   {label}
                 </option>
               ))}
             </select>
             {errors.reason && (
-              <p id="report-reason-error" className="mt-1 text-sm text-danger">
+              <p id={`${prefix}-reason-error`} className="mt-1 text-sm text-danger">
                 {errors.reason}
               </p>
             )}
           </div>
           <div>
-            <label htmlFor="report-details" className="mb-1.5 block text-[15px] font-semibold">
+            <label htmlFor={`${prefix}-details`} className="mb-1.5 block text-[15px] font-semibold">
               Details
             </label>
             <textarea
-              id="report-details"
+              id={`${prefix}-details`}
               rows={3}
               maxLength={REPORT_DETAILS_MAX}
               value={details}
@@ -104,18 +134,18 @@ export function ReportListing({ slug, businessName }: { slug: string; businessNa
               className="w-full resize-y rounded-[14px] border-[1.5px] border-line bg-card px-4 py-3"
             />
             {errors.details && (
-              <p id="report-details-error" className="mt-1 text-sm text-danger">
+              <p id={`${prefix}-details-error`} className="mt-1 text-sm text-danger">
                 {errors.details}
               </p>
             )}
           </div>
           <div>
-            <label htmlFor="report-email" className="mb-1.5 block text-[15px] font-semibold">
+            <label htmlFor={`${prefix}-email`} className="mb-1.5 block text-[15px] font-semibold">
               Your email{" "}
               <span className="font-normal text-slate">(optional, if we may follow up)</span>
             </label>
             <input
-              id="report-email"
+              id={`${prefix}-email`}
               type="email"
               autoComplete="email"
               value={email}
@@ -125,7 +155,7 @@ export function ReportListing({ slug, businessName }: { slug: string; businessNa
               className="h-13 w-full rounded-[14px] border-[1.5px] border-line bg-card px-4"
             />
             {errors.email && (
-              <p id="report-email-error" className="mt-1 text-sm text-danger">
+              <p id={`${prefix}-email-error`} className="mt-1 text-sm text-danger">
                 {errors.email}
               </p>
             )}

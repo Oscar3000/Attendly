@@ -12,6 +12,7 @@ import {
 import { formatEventDate } from "@/lib/timezones";
 import { formatDate } from "@/lib/utils";
 import { ReviewForm } from "./review-form";
+import { ReportListing } from "./report-listing";
 
 interface VendorReviewsProps {
   slug: string;
@@ -117,6 +118,13 @@ export function VendorReviews({
                         {review.vendorReply}
                       </p>
                     </div>
+                  )}
+                  {!review.hidden && (
+                    <ReportListing
+                      slug={slug}
+                      businessName={businessName}
+                      review={{ id: review.id, authorName: reviewerName(review.authorName) }}
+                    />
                   )}
                 </li>
               ))}

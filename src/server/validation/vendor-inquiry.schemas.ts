@@ -17,7 +17,9 @@ import {
   REPORT_DETAILS_MAX,
   REPORT_DETAILS_MIN,
   REPORT_REASONS,
+  REVIEW_REPORT_REASONS,
   type ReportReason,
+  type ReviewReportReason,
 } from "@/lib/vendor-reports";
 import { REPLY_MAX, REVIEW_TEXT_MAX, REVIEW_TEXT_MIN } from "@/lib/vendor-reviews";
 
@@ -85,23 +87,32 @@ export const inquiryStatusSchema = z.object({
   status: z.enum(["NEW", "REPLIED", "ARCHIVED"], "Choose a status"),
 });
 
-// POST /api/vendors/[slug]/reports (T-813)
-export const reportSchema = z.object({
-  reason: z.enum(
-    REPORT_REASONS.map(({ value }) => value) as [ReportReason, ...ReportReason[]],
-    "Choose what's wrong",
-  ),
-  details: z
-    .string()
-    .trim()
-    .min(REPORT_DETAILS_MIN, "Tell us a little more, so we can check")
-    .max(REPORT_DETAILS_MAX, `Keep it under ${REPORT_DETAILS_MAX} characters`),
-  email: z
-    .union([z.email("Enter an email address, or leave it empty").max(254), z.literal("")])
-    .optional()
-    .transform((value) => value?.toLowerCase() || null),
-  [HONEYPOT_FIELD]: z.string().optional(),
-});
+// POST /api/vendors/[slug]/reports (T-813): a listing, or with `reviewId` one of its reviews
+// (T-817d), whose reasons are their own list
+export const reportSchema = z
+  .object({
+    reason: z.string().max(40),
+    details: z
+      .string()
+      .trim()
+      .min(REPORT_DETAILS_MIN, "Tell us a little more, so we can check")
+      .max(REPORT_DETAILS_MAX, `Keep it under ${REPORT_DETAILS_MAX} characters`),
+    email: z
+      .union([z.email("Enter an email address, or leave it empty").max(254), z.literal("")])
+      .optional()
+      .transform((value) => value?.toLowerCase() || null),
+    reviewId: optional(64),
+    [HONEYPOT_FIELD]: z.string().optional(),
+  })
+  .superRefine((input, ctx) => {
+    const reasons: readonly { value: string }[] = input.reviewId
+      ? REVIEW_REPORT_REASONS
+      : REPORT_REASONS;
+    if (!reasons.some(({ value }) => value === input.reason)) {
+      ctx.addIssue({ code: "custom", path: ["reason"], message: "Choose what's wrong" });
+    }
+  })
+  .transform((input) => ({ ...input, reason: input.reason as ReportReason | ReviewReportReason }));
 
 export type ReportInput = z.infer<typeof reportSchema>;
 
