@@ -84,6 +84,9 @@ const ROUTE_POLICY: Record<
   // The caller's own inquiries (T-811); inquiries.db.test.ts attacks another vendor's
   "/api/vendor/inquiries/[id]": { PATCH: "victim" },
   "/api/vendor/inquiries/[id]/booking": { POST: "victim" },
+  // Placement orders (T-814a): the caller's own business only; another vendor's order is a 404
+  "/api/vendor/placement-orders": { POST: "victim" },
+  "/api/vendor/placement-orders/[id]": { DELETE: "victim" },
   "/api/operator/vendors/[id]/documents/[docId]": "operator",
   "/api/auth/[...all]": "not tenant data",
   "/api/health": "not tenant data",
@@ -187,6 +190,7 @@ const BODIES: Partial<Record<string, unknown | ((victim: { token: string }) => u
   },
   "PUT /api/vendor/availability": { show: true },
   "PATCH /api/vendor/inquiries/[id]": { status: "ARCHIVED" },
+  "POST /api/vendor/placement-orders": { category: "CATERING", months: 1 },
   "POST /api/events/[eventId]/vendors": { slug: "intruders-vendor" },
   "PATCH /api/events/[eventId]/vendors/[id]": { role: "Hacked" },
   "POST /api/vendor/bookings/[id]/respond": { accept: true },

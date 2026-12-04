@@ -201,10 +201,10 @@ export function suspendedEmail(to: string, businessName: string, reason: string)
   return linkEmail(
     to,
     `${businessName} is suspended on Attendly`,
-    `We've suspended ${businessName}'s listing, so hosts can't see it. The reason: "${reason}"`,
+    `We've suspended ${businessName}'s listing, so hosts can't see it, and any homepage placements have ended. The reason: "${reason}"`,
     "Open your vendor dashboard",
     DASHBOARD_URL(),
-    "If you think we got this wrong, reply to this email.",
+    "If you think we got this wrong, reply to this email. Unused paid placement days are refunded as our terms describe.",
   );
 }
 
@@ -258,4 +258,70 @@ export function listingReportEmail(
       `Review the listing: ${CONSOLE_VENDOR_URL(details.vendorId)}`,
     ].join("\n\n"),
   };
+}
+
+// Placement orders (T-814a): the vendor's transfer instructions, the staff who confirm payments,
+// and the vendor once their months are booked
+
+const PROMOTE_URL = () => absoluteUrl("/dashboard/vendor/promote");
+const PLACEMENTS_URL = () => absoluteUrl("/dashboard/operator/placements");
+
+export interface OrderEmailDetails {
+  businessName: string;
+  reference: string;
+  // "Catering"
+  category: string;
+  months: number;
+  // "₦50,000"
+  amount: string;
+}
+
+export function orderPlacedEmail(
+  to: string,
+  order: OrderEmailDetails,
+  bank: { bankName: string; accountName: string; accountNumber: string },
+  // "Friday, December 11, 2026"
+  expires: string,
+): Email {
+  return linkEmail(
+    to,
+    `Your Attendly placement order ${order.reference}`,
+    `To put ${order.businessName} on the Attendly homepage in ${order.category} for ${order.months === 1 ? "1 month" : `${order.months} months`}, transfer ${order.amount} to ${bank.accountName}, ${bank.bankName}, account ${bank.accountNumber}, with ${order.reference} as the reference (narration), by ${expires}. We'll email you when we've matched your payment, usually within one working day.`,
+    "See your order",
+    PROMOTE_URL(),
+    "Without the reference we can't match your transfer. Questions? Reply to this email.",
+  );
+}
+
+export function orderToConfirmEmail(to: string, order: OrderEmailDetails): Email {
+  return linkEmail(
+    to,
+    `Placement order to confirm: ${order.reference}`,
+    `${order.businessName} ordered ${order.months === 1 ? "1 month" : `${order.months} months`} in ${order.category} for ${order.amount}. When a transfer with the reference ${order.reference} arrives, mark the order paid.`,
+    "Open placements",
+    PLACEMENTS_URL(),
+    "You're getting this because your staff role can grant placements.",
+  );
+}
+
+export function orderPaidEmail(
+  to: string,
+  order: OrderEmailDetails,
+  // "December 2026 to February 2027"
+  months: string,
+): Email {
+  return linkEmail(
+    to,
+    `Payment received: ${order.businessName} is on the Attendly homepage`,
+    `We've received ${order.amount} for order ${order.reference}. ${order.businessName} shows in the ${order.category} tab on the Attendly homepage for ${months}, while your page is published.`,
+    "Open your vendor dashboard",
+    PROMOTE_URL(),
+    "Thank you for promoting your business on Attendly.",
+  );
+}
+
+// Tell the staff who can grant placements that an order is waiting for its transfer
+export async function notifyPlacementStaff(order: OrderEmailDetails): Promise<void> {
+  const recipients = await operatorUserRepo.staffEmailsWith({ placement: ["grant"] });
+  await sendVendorEmails(...recipients.map((to) => orderToConfirmEmail(to, order)));
 }

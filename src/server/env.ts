@@ -25,6 +25,11 @@ const envSchema = z
     // Google sign-in. Optional (both or neither): without them the Google button is hidden
     GOOGLE_CLIENT_ID: optionalString,
     GOOGLE_CLIENT_SECRET: optionalString,
+    // The account vendors pay placements into by transfer (T-814a). Optional (all three or
+    // none): without them placements aren't on sale, and the promote page says so
+    PLACEMENT_BANK_NAME: optionalString,
+    PLACEMENT_BANK_ACCOUNT_NAME: optionalString,
+    PLACEMENT_BANK_ACCOUNT_NUMBER: optionalString,
   })
   .superRefine((env, ctx) => {
     if (Boolean(env.GOOGLE_CLIENT_ID) !== Boolean(env.GOOGLE_CLIENT_SECRET)) {
@@ -34,6 +39,20 @@ const envSchema = z
         path: [missing],
         message: "is required: set both Google variables or neither",
       });
+    }
+    const bank = [
+      "PLACEMENT_BANK_NAME",
+      "PLACEMENT_BANK_ACCOUNT_NAME",
+      "PLACEMENT_BANK_ACCOUNT_NUMBER",
+    ] as const;
+    if (bank.some((name) => env[name]) && !bank.every((name) => env[name])) {
+      for (const name of bank.filter((name) => !env[name])) {
+        ctx.addIssue({
+          code: "custom",
+          path: [name],
+          message: "is required: set all three PLACEMENT_BANK_* variables or none",
+        });
+      }
     }
     if (env.RESEND_API_KEY && !env.EMAIL_FROM) {
       ctx.addIssue({

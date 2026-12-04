@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import type { GrantFormState } from "@/app/dashboard/operator/placements/actions";
+import type { GrantFormState, OrderFormState } from "@/app/dashboard/operator/placements/actions";
 import { PendingButton } from "./user-actions";
 
 const fieldClass = "h-12 w-full rounded-xl border-0 bg-graphite px-3.5 text-paper";
@@ -103,5 +103,87 @@ export function EndPlacementForm({
     >
       <PendingButton variant="danger">{label}</PendingButton>
     </form>
+  );
+}
+
+type OrderAction = (state: OrderFormState, formData: FormData) => Promise<OrderFormState>;
+
+/**
+ * An order awaiting payment (T-814a): mark it paid with the bank's reference once the transfer
+ * is in the account, or cancel it. Both are audited
+ */
+export function OrderActions({
+  reference,
+  amount,
+  confirm,
+  cancel,
+}: {
+  reference: string;
+  // "₦50,000"
+  amount: string;
+  confirm: OrderAction;
+  cancel: OrderAction;
+}) {
+  const [paid, paidAction] = useActionState(confirm, {});
+  const [cancelled, cancelAction] = useActionState(cancel, {});
+  const message = paid.error ?? cancelled.error;
+  const done = paid.done ?? cancelled.done;
+
+  return (
+    <div className="flex flex-col gap-2">
+      <form
+        action={paidAction}
+        onSubmit={(e) => {
+          if (!window.confirm(`Mark ${reference} paid? Check that ${amount} arrived first.`)) {
+            e.preventDefault();
+          }
+        }}
+        className="flex flex-wrap items-end gap-2"
+      >
+        <label className="flex min-w-48 flex-1 flex-col gap-1 text-sm font-semibold">
+          Bank reference
+          <input
+            name="paymentRef"
+            required
+            minLength={3}
+            maxLength={100}
+            placeholder="Session ID or transfer reference"
+            className="h-11 w-full rounded-xl border-[1.5px] border-line bg-paper px-3 font-normal"
+          />
+        </label>
+        <PendingButton variant="secondary">Mark paid</PendingButton>
+      </form>
+      <form
+        action={cancelAction}
+        onSubmit={(e) => {
+          if (
+            !window.confirm(`Cancel ${reference}? Only if nothing was paid, or it was refunded.`)
+          ) {
+            e.preventDefault();
+          }
+        }}
+        className="flex flex-wrap items-end gap-2"
+      >
+        <label className="flex min-w-48 flex-1 flex-col gap-1 text-sm font-semibold">
+          Note <span className="font-normal text-slate">(optional, for the audit log)</span>
+          <input
+            name="note"
+            maxLength={200}
+            className="h-11 w-full rounded-xl border-[1.5px] border-line bg-paper px-3 font-normal"
+          />
+        </label>
+        <PendingButton variant="danger">Cancel order</PendingButton>
+      </form>
+      {message && (
+        <p role="alert" className="text-sm font-semibold text-danger">
+          {message}
+        </p>
+      )}
+      {done && !message && (
+        <p role="status" className="text-sm font-semibold">
+          {done}
+        </p>
+      )}
+    </div>
   );
 }

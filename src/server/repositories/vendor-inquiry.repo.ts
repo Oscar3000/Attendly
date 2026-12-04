@@ -109,6 +109,11 @@ export const vendorInquiryRepo = {
     return counts;
   },
 
+  // Inquiries received since `since` (the promote page's numbers, T-814a)
+  async countSince(vendorId: string, since: Date): Promise<number> {
+    return prisma.vendorInquiry.count({ where: { vendorId, createdAt: { gte: since } } });
+  },
+
   async find(vendorId: string, id: string): Promise<InquiryWithBooking | undefined> {
     return (
       (await prisma.vendorInquiry.findFirst({

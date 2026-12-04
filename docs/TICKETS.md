@@ -948,7 +948,7 @@ Attendly so far serves hosts and their guests. This phase adds the third party a
 - Vendor times use the same UTC + IANA timezone pattern as events (`src/lib/timezones.ts`). Money is an integer amount in minor units plus an ISO currency code, never a float.
 - Wording: "vendor" in the UI everywhere (not "supplier" or "provider"). The directory copy must not assume weddings; categories, event types and country or state names come from tables in `src/lib/`, not hard-coded strings.
 
-**Order:** Two prerequisites come first: the Phase 7 foundation (T-701 to T-703), and T-1005 (privacy policy and terms), pulled forward from Phase 10 because T-803 asks vendors to accept the terms and T-806 collects identity documents, which needs a published privacy policy. Then T-801 → T-802 → T-803, and T-804 to T-813 in any order their dependencies allow. T-814 (paid placement) waits for Phase 11. T-815 to T-818 are follow-ups once the directory has real vendors.
+**Order:** Two prerequisites come first: the Phase 7 foundation (T-701 to T-703), and T-1005 (privacy policy and terms), pulled forward from Phase 10 because T-803 asks vendors to accept the terms and T-806 collects identity documents, which needs a published privacy policy. Then T-801 → T-802 → T-803, and T-804 to T-813 in any order their dependencies allow. T-814 (paid placement) is split: T-814a sells placements by bank transfer now, T-814b adds the payment provider once Phase 11 has one. T-815 to T-818 are follow-ups once the directory has real vendors.
 
 ### ✅ T-801 · Decide the vendor data model · decision doc
 
@@ -1097,18 +1097,24 @@ Gallery, description, categories and event types, region and service area, price
 - **Depends on:** T-806, T-809
 - **Files:** ~10
 
-### T-814 · Paid placement: buy a month in a category · M
+### ✅ T-814a · Paid placement by bank transfer: orders, the promote page, confirming payments · M
 
-- Vendors buy a placement for their primary (or a secondary) category for one or more calendar months from `/dashboard/vendor/promote`, through the payment provider chosen in T-1101 and integrated in T-1103. The webhook creates a `VendorPlacement` with `source: PAID`, `paymentRef`, the amount and currency, starting at the first month not already covered, so renewals stack instead of overlapping.
-- Pricing: a per-category, per-currency monthly price table in config (NGN for Nigeria), shown with the number of vendors currently in that tab so buyers know what they're joining. There is no inventory cap, by design: everyone who pays is shown.
-- A placement bought by a vendor who is later suspended ends early; the refund is an operator action in the provider's dashboard plus an audit note, documented, not automated.
-- The purchase page shows the vendor's own numbers from T-815 (profile views, homepage impressions, inquiries), or inquiries only until T-815 lands.
-- **Depends on:** T-1103, T-809, T-813
-- **Files:** ~12
+Split from T-814 because there's no payment provider yet (T-1101, T-1103): everything but the checkout ships now, with vendors paying by bank transfer and an operator confirming the payment. T-814b adds the provider.
+
+- **As built:** migration `20261205120000_add_placement_orders`: `PlacementOrder` (`placement_orders`: vendorId → VendorProfile cascade, `reference` unique like `ATT-7K3QX2`, category, months 1–6, `startNextMonth`, `monthlyPrice` and `amount` in minor units at the price when ordered, currency, status AWAITING_PAYMENT | PAID | CANCELLED, `expiresAt` 7 days on, `paymentRef?`, `paidAt?`, `confirmedByUserId?` → User set null, `cancelledAt?`; CHECKs: never OTHER, 1–12 months, amount = months × price) and `VendorPlacement.orderId?` (set null). One flat price for every category, per currency, in `src/lib/placement-pricing.ts` (`PLACEMENT_MONTHLY_PRICE`, ₦25,000 a month to start), with the month logic: `orderMonths()` takes the first N months from this month (or next, with `startNextMonth`) that the vendor doesn't already have in that category, so renewals stack and a free month is skipped; the current month runs from the moment the payment is confirmed, at the full price. The bank account comes from `PLACEMENT_BANK_NAME` / `_ACCOUNT_NAME` / `_ACCOUNT_NUMBER` (all three or none); without them the promote page says buying opens soon and the API refuses with 409. `/dashboard/vendor/promote` (Promote in the vendor nav): the price, a category per primary and secondary (not OTHER) with the number of vendors in that tab now, 1–6 months, this month or next, a live preview of the months; once ordered, the transfer instructions (amount, reference, bank details) with Cancel order, the vendor's placements from this month on, their orders, and inquiries in the last 30 days (T-815 adds views and impressions). Verified or published vendors only; one order awaiting payment at a time (an expired one doesn't block). API: `POST /api/vendor/placement-orders` (201; 403 before verification; 409 not on sale, not their category, an order already waiting), `DELETE /api/vendor/placement-orders/[id]` (the vendor cancels before paying; another vendor's is a 404). Ordering emails the vendor the instructions and every staff member with `placement: ["grant"]`. The operator Placements page lists orders awaiting payment (expired ones too: a late transfer can still be matched) above the month; owners and admins mark one paid with the bank's reference or cancel it with a note, both audited (`placement.order.paid`, `placement.order.cancel`, targetType PLACEMENT, targetId the order). Marking paid goes through `fulfilPlacementOrder()` in `placement-order.repo.ts`, the one place an order becomes PAID placements (one per month, `paymentRef`, `amountPaid`, `orderId`), which T-814b's webhook calls too; it's refused when the vendor is no longer verified or the category is no longer theirs (refund instead). The vendor is emailed the months. Suspending a vendor (T-813) now ends their placements in the same transaction: running ones end now, upcoming ones are deleted, all listed in the `vendor.suspend` audit row's `placementsEnded` (paid ones with their reference and amount) for the refund, which stays a bank transfer noted in the audit log.
+- **Depends on:** T-809, T-813
+
+### T-814b · Paid placement: pay through the payment provider · S
+
+- A "Pay now" button on `/dashboard/vendor/promote` for an order awaiting payment, through the provider chosen in T-1101 and integrated in T-1103 (card, bank transfer and USSD with Paystack or Flutterwave). The webhook verifies the payment (amount and currency against the order) and calls `fulfilPlacementOrder()` with the provider's reference and no operator; it's idempotent on the order's status. Bank transfer can stay as a second way to pay.
+- A webhook for a vendor who can no longer be placed (suspended meanwhile) marks the order for an operator to refund rather than placing it.
+- Refunds stay an operator action in the provider's dashboard plus an audit note.
+- **Depends on:** T-1103, T-814a
+- **Files:** ~6
 
 ### T-815 · Vendor metrics: views, impressions, inquiries · S
 
-Daily counters per vendor (`vendor_stats_daily`: vendorId, day, profileViews, homepageImpressions, directoryImpressions, inquiries) incremented from the server-rendered pages, with no third-party script. A small "This month" card on the vendor dashboard and a 90-day sparkline. These are the numbers that sell T-814.
+Daily counters per vendor (`vendor_stats_daily`: vendorId, day, profileViews, homepageImpressions, directoryImpressions, inquiries) incremented from the server-rendered pages, with no third-party script. A small "This month" card on the vendor dashboard and a 90-day sparkline. These are the numbers that sell T-814a's placements; the promote page shows inquiries only until this lands.
 
 - **Depends on:** T-808, T-809
 - **Files:** ~8
@@ -1136,7 +1142,7 @@ An owner invites staff by email to manage the same vendor profile, calendar and 
 **Open questions for the owner** (none block T-801 to T-803):
 
 1. Which documents does the compliance adviser want for sole traders without a CAC registration, and how long may Attendly keep documents after approval? T-801 set defaults (ID plus a selfie holding it; 30 days); the adviser confirms them before T-806 ships.
-2. How much does a month in a category cost in NGN, and is it the same for every category? T-814 reads it from config, so it can change later.
+2. ~~How much does a month in a category cost in NGN, and is it the same for every category?~~ One flat price for every category for now (T-814a, `PLACEMENT_MONTHLY_PRICE`); the amount is still to confirm.
 3. Do outside reviews need anything beyond a verified email (for example, an account older than a day), or is operator hiding plus the new-accounts flag enough to start?
 4. Does a host attaching a vendor to their event imply the vendor can see the public event page link? Harmless (it's public already), but worth deciding.
 
@@ -1204,7 +1210,7 @@ Deleting an account also removes its vendor listing by cascade (T-802): the prof
 
 ### T-1101 · Decide pricing model and payment provider · decision doc
 
-Per-event vs subscription and free tier limits for hosts, plus the price of a vendor placement (T-814). Also the provider: Stripe does not list Nigeria as a supported business country at the time of writing (confirm before deciding), so a Nigerian entity means Paystack or Flutterwave (both do card, bank transfer and USSD in NGN, with webhooks); an entity elsewhere can use Stripe. Pick one, and keep the checkout and webhook behind a small `payments` module so the other can be added for a second market.
+Per-event vs subscription and free tier limits for hosts, plus the price of a vendor placement (T-814a sells it at a flat config price meanwhile). Also the provider: Stripe does not list Nigeria as a supported business country at the time of writing (confirm before deciding), so a Nigerian entity means Paystack or Flutterwave (both do card, bank transfer and USSD in NGN, with webhooks); an entity elsewhere can use Stripe. Pick one, and keep the checkout and webhook behind a small `payments` module so the other can be added for a second market.
 
 ### T-1102 · `Plan`/`Subscription` fields + plan limits helper (`assertCanAddGuests`) · M
 

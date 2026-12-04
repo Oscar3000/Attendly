@@ -2,7 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireOperator } from "@/server/auth/require-operator";
 import { placementRepo, type PlacementRow } from "@/server/repositories/placement.repo";
-import { EndPlacementForm, GrantPlacementForm } from "@/components/operator/placement-forms";
+import {
+  EndPlacementForm,
+  GrantPlacementForm,
+  OrderActions,
+} from "@/components/operator/placement-forms";
+import { placementOrderRepo } from "@/server/repositories/placement-order.repo";
+import { formatMoney } from "@/lib/placement-pricing";
 import { buttonClasses } from "@/components/ui/button";
 import { roleHasPermission } from "@/lib/operator-roles";
 import {
@@ -17,7 +23,12 @@ import {
 import { formatEventDateShort } from "@/lib/timezones";
 import { VENDOR_CATEGORIES, categoryLabel, isPlaceableCategory } from "@/lib/vendor-categories";
 import { cn } from "@/lib/utils";
-import { endPlacement, grantPlacement } from "./actions";
+import {
+  cancelPlacementOrder,
+  confirmPlacementOrder,
+  endPlacement,
+  grantPlacement,
+} from "./actions";
 
 export const metadata: Metadata = { title: "Placements · Operator console" };
 
@@ -32,7 +43,8 @@ function stateOf(placement: PlacementRow, now: Date) {
 /**
  * Vendor placements (T-809): who is in which homepage tab, month by month, and a free month for
  * launch partners. Support reads; owners and admins grant, end early and cancel, all audited.
- * Paid placements (T-814) are the same rows, listed here too
+ * Paid placements are the same rows, listed here too; vendors' orders awaiting their bank
+ * transfer (T-814a) are listed first, for owners and admins to mark paid or cancel
  */
 export default async function PlacementsPage({
   searchParams,
@@ -45,9 +57,10 @@ export default async function PlacementsPage({
   const requested = (await searchParams).month ?? "";
   const month = isMonthKey(requested) ? requested : monthKeyOf(now);
   const { startsAt, endsAt } = monthRange(month);
-  const [placements, active] = await Promise.all([
+  const [placements, active, awaiting] = await Promise.all([
     placementRepo.listOverlapping(startsAt, endsAt),
     placementRepo.activeCounts(now),
+    placementOrderRepo.listAwaiting(),
   ]);
   const day = (date: Date) => formatEventDateShort(date, PLACEMENT_TIME_ZONE);
   // The last day a placement covers (its end is midnight after it)
@@ -64,7 +77,71 @@ export default async function PlacementsPage({
         dates, in a new order on every visit. Months run on Lagos time.
       </p>
 
-      <section aria-labelledby="active-heading" className="mt-6">
+      <section aria-labelledby="orders-heading" className="mt-6">
+        <h2 id="orders-heading" className="font-semibold">
+          Orders awaiting payment
+        </h2>
+        {awaiting.length === 0 ? (
+          <p className="mt-1 text-slate">None.</p>
+        ) : (
+          <>
+            <p className="mt-1 max-w-[720px] text-[15px] text-slate">
+              Vendors pay by bank transfer with the order&apos;s reference as the narration. When
+              one arrives for the right amount, mark it paid: their months start at once (this month
+              from now) and they&apos;re emailed.
+            </p>
+            <ul className="mt-3 grid gap-3">
+              {awaiting.map((order) => {
+                const amount = formatMoney(order.amount, order.currency);
+                return (
+                  <li
+                    key={order.id}
+                    className="grid gap-4 rounded-2xl bg-card p-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"
+                  >
+                    <div>
+                      <p className="font-mono text-lg font-medium">{order.reference}</p>
+                      <p className="mt-1">
+                        <Link href={`/vendors/${order.vendor.slug}`} className="underline">
+                          {order.vendor.businessName}
+                        </Link>
+                        {" · "}
+                        {categoryLabel(order.category)}
+                        {" · "}
+                        {order.months === 1 ? "1 month" : `${order.months} months`}
+                        {order.startNextMonth && ", from next month"}
+                      </p>
+                      <p className="mt-1 font-semibold">{amount}</p>
+                      <p className="mt-1 text-sm text-slate">
+                        Ordered {day(order.createdAt)}
+                        {order.expiresAt <= now
+                          ? ", expired (a late transfer can still be marked paid)"
+                          : `, instructions shown until ${day(order.expiresAt)}`}
+                      </p>
+                      {order.vendor.status !== "PUBLISHED" &&
+                        order.vendor.status !== "VERIFIED" && (
+                          <p className="mt-1 text-sm font-semibold text-danger">
+                            Vendor is {order.vendor.status.toLowerCase().replace("_", " ")}: refund
+                            rather than place
+                          </p>
+                        )}
+                    </div>
+                    {canGrant && (
+                      <OrderActions
+                        reference={order.reference}
+                        amount={amount}
+                        confirm={confirmPlacementOrder.bind(null, order.id)}
+                        cancel={cancelPlacementOrder.bind(null, order.id)}
+                      />
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        )}
+      </section>
+
+      <section aria-labelledby="active-heading" className="mt-8">
         <h2 id="active-heading" className="font-semibold">
           On the homepage now
         </h2>
@@ -206,8 +283,8 @@ export default async function PlacementsPage({
             </div>
           )}
           <p className="mt-2.5 text-sm text-slate">
-            Ending a paid placement early also needs a refund in the payment provider, noted in the
-            audit log.
+            Ending a paid placement early also needs a refund of the unused days by bank transfer,
+            noted in the audit log.
           </p>
         </section>
 
