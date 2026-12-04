@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getVendorPage, previewReason } from "@/server/vendors/public-vendor";
+import {
+  getVendorPage,
+  previewReason,
+  type VendorPage as VendorPageData,
+} from "@/server/vendors/public-vendor";
 import { excerptOf } from "@/server/repositories/vendor.repo";
 import { SiteHeader } from "@/components/vendors/site-header";
 import { VendorGallery } from "@/components/vendors/vendor-gallery";
@@ -9,6 +13,11 @@ import { AvailabilityStrip } from "@/components/vendors/availability-strip";
 import { InquiryForm } from "@/components/vendors/inquiry-form";
 import { ReportListing } from "@/components/vendors/report-listing";
 import { inquiryEventOptions } from "@/server/vendors/vendor-inquiries";
+import { reviewFormState } from "@/server/vendors/vendor-reviews";
+import { vendorReviewRepo } from "@/server/repositories/vendor-review.repo";
+import { VendorReviews } from "@/components/vendors/vendor-reviews";
+import { REVIEWS_SHOWN, REVIEWS_SHOWN_MAX } from "@/lib/vendor-reviews";
+import { localDate } from "@/lib/vendor-bookings";
 import { countVendorStat } from "@/server/vendors/vendor-stats";
 import { AVAILABILITY_MONTHS } from "@/lib/vendor-bookings";
 import { buttonClasses } from "@/components/ui/button";
@@ -18,6 +27,7 @@ import { DIRECTORY_EVENT_TYPES, directoryHref } from "@/lib/vendor-directory";
 import { formatDate } from "@/lib/utils";
 
 type Params = Promise<{ slug: string }>;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const page = await getVendorPage((await params).slug);
@@ -33,6 +43,32 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   };
 }
 
+// The reviews section (T-817): the summary, the first few reviews (or all, up to a cap) and
+// what the viewer can write
+async function reviewsFor(
+  profile: VendorPageData["profile"],
+  viewer: VendorPageData["viewer"],
+  all: boolean,
+) {
+  const now = new Date();
+  const [summaries, reviews, form] = await Promise.all([
+    vendorReviewRepo.summaries([profile.id], now),
+    vendorReviewRepo.listForVendor(profile.id, all ? REVIEWS_SHOWN_MAX : REVIEWS_SHOWN, now),
+    reviewFormState(viewer, profile, now),
+  ]);
+  const summary = summaries.get(profile.id) ?? null;
+  return {
+    summary,
+    reviews,
+    showAllHref:
+      !all && summary && summary.count > reviews.length
+        ? `/vendors/${profile.slug}?reviews=all#reviews`
+        : null,
+    form,
+    today: localDate(now, vendorCountry(profile.country)?.timeZone ?? "UTC"),
+  };
+}
+
 // The vendor's own link out: a new tab, and no endorsement passed to it
 const outbound = { target: "_blank", rel: "noopener nofollow ugc" } as const;
 const digits = (phone: string) => phone.replace(/\D/g, "");
@@ -42,7 +78,13 @@ const digits = (phone: string) => phone.replace(/\D/g, "");
  * mark with its date, taken days when the vendor shows them (T-810), and how to reach them. Anything not listed publicly is a 404, except to
  * its owner and operators, who see it with a preview banner
  */
-export default async function VendorPage({ params }: { params: Params }) {
+export default async function VendorPage({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams?: SearchParams;
+}) {
   const page = await getVendorPage((await params).slug);
   if (!page) notFound();
   const {
@@ -288,6 +330,14 @@ export default async function VendorPage({ params }: { params: Params }) {
             )}
           </section>
         </div>
+
+        {listed && (
+          <VendorReviews
+            slug={profile.slug}
+            businessName={profile.businessName}
+            {...await reviewsFor(profile, viewer, (await searchParams)?.reviews === "all")}
+          />
+        )}
 
         {listed && <ReportListing slug={profile.slug} businessName={profile.businessName} />}
       </div>

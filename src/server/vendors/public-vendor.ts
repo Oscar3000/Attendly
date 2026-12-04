@@ -30,8 +30,8 @@ export interface VendorPage {
   // Attendly staff, whose visits aren't counted as views (T-815)
   operatorViewing: boolean;
   signedIn: boolean;
-  // Who's looking, to fill in the inquiry form (T-811)
-  viewer: { id: string; name: string; email: string } | null;
+  // Who's looking, to fill in the inquiry form (T-811) and offer a review (T-817)
+  viewer: { id: string; name: string; email: string; emailVerified: boolean } | null;
   // Taken dates ahead, when the vendor shows them (T-810); null when they don't
   availability: { today: string; takenDays: string[] } | null;
 }
@@ -56,7 +56,12 @@ export const getVendorPage = cache(async (slug: string): Promise<VendorPage | un
     ownerViewing,
     operatorViewing: viewer?.isOperator ?? false,
     signedIn: user !== null,
-    viewer: user && { id: user.id, name: user.name, email: user.email },
+    viewer: user && {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      emailVerified: user.emailVerified,
+    },
     availability: profile.showAvailability ? await availabilityOf(profile) : null,
   };
 });

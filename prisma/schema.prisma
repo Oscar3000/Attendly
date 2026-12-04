@@ -75,6 +75,7 @@ model User {
   // Reports this account made while signed in, and those it decided as an operator (T-707)
   reportsMade              Report[]          @relation("ReportReporter")
   reportsDecided           Report[]          @relation("ReportDecider")
+  vendorReviews            VendorReview[]
 
   @@unique([email])
   @@map("users")
@@ -431,6 +432,8 @@ model VendorProfile {
   inquiries             VendorInquiry[]
   // Events hosts attached this vendor to (T-812)
   eventLinks            EventVendor[]
+  // Reviews of this vendor (T-817)
+  reviews               VendorReview[]
   // Daily page views and impressions (T-815)
   stats                 VendorStatsDaily[]
   createdAt             DateTime           @default(now())
@@ -649,6 +652,8 @@ model EventVendor {
   // The booking attaching made; the vendor may delete it from their calendar
   bookingId String?           @unique
   booking   VendorBooking?    @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  // The host's reviews of this vendor for this event (T-817)
+  reviews   VendorReview[]
   createdAt DateTime          @default(now())
   updatedAt DateTime          @updatedAt
 
@@ -715,4 +720,38 @@ model VendorStatsDaily {
 
   @@id([vendorId, day])
   @@map("vendor_stats_daily")
+}
+
+// A review of a vendor (T-817), from any account with a verified email except the vendor's own.
+// With `eventVendorId` it's about a hire through Attendly: "Verified booking" while that link is
+// ACCEPTED and its event has passed. A person reviews a vendor once in general and once per
+// Attendly event; the general one is enforced in vendorReviewRepo.create(), since a removed
+// link turns an event's review into a general one (set null). CHECK: rating 1-5
+model VendorReview {
+  id              String        @id @default(cuid())
+  vendorId        String
+  vendor          VendorProfile @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  authorUserId    String
+  author          User          @relation(fields: [authorUserId], references: [id], onDelete: Cascade)
+  eventVendorId   String?
+  eventVendor     EventVendor?  @relation(fields: [eventVendorId], references: [id], onDelete: SetNull)
+  rating          Int
+  text            String
+  // What kind of event and when, the day only: asked of an outside review, copied from the event
+  // for an Attendly one
+  eventDate       DateTime?     @db.Date
+  eventType       EventType?
+  // The vendor's one reply (T-817b)
+  vendorReply     String?
+  vendorRepliedAt DateTime?
+  // Hidden by an operator (T-817b): the author still sees it, with the reason
+  hiddenAt        DateTime?
+  hiddenReason    String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@unique([vendorId, authorUserId, eventVendorId])
+  @@index([vendorId, createdAt])
+  @@index([authorUserId, createdAt])
+  @@map("vendor_reviews")
 }

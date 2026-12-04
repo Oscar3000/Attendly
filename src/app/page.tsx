@@ -37,6 +37,7 @@ async function landingVendors(): Promise<LandingVendorsData> {
     excerpt,
     coverImageId,
     sponsored,
+    rating,
   }: VendorCard): LandingVendor => ({
     id,
     slug,
@@ -49,6 +50,7 @@ async function landingVendors(): Promise<LandingVendorsData> {
     excerpt,
     coverImageId,
     sponsored,
+    rating,
   });
   const placed = await vendorRepo.listPlacedNow();
   if (placed.length > 0) {
