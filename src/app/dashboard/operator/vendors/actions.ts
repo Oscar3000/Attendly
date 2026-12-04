@@ -1,9 +1,9 @@
 "use server";
 
 /**
- * Moderating a vendor (T-813): suspend, reinstate, revoke verification. Each checks the
- * operator's permission; the change and its audit row are written together by
- * operatorVendorRepo, and the vendor is emailed after
+ * Moderating a vendor (T-813): suspend, reinstate, revoke verification; and their reviews
+ * (T-817c): hide, show again. Each checks the operator's permission; the change and its audit
+ * row are written together by the repository, and the vendor is emailed after a status change
  */
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -13,6 +13,8 @@ import {
   type ModerationResult,
 } from "@/server/repositories/operator-vendor.repo";
 import { vendorRepo } from "@/server/repositories/vendor.repo";
+import { vendorReviewRepo, type ModerateResult } from "@/server/repositories/vendor-review.repo";
+import { HIDE_REASON_MAX } from "@/lib/vendor-reviews";
 import {
   reinstatedEmail,
   revokedEmail,
@@ -92,4 +94,41 @@ export async function revokeVerification(
     "Verification revoked; the vendor is back in the queue.",
     (to, profile) => revokedEmail(to, profile.businessName, reason.data),
   );
+}
+
+const REVIEW_ERROR = {
+  missing: "This review no longer exists.",
+  already: "Someone changed this review meanwhile. Reload the page.",
+  own: "This review is of your own business. Another operator must moderate it.",
+} as const;
+
+function reviewDone(result: ModerateResult, done: string): ModerationFormState {
+  if (!result.ok) return { error: REVIEW_ERROR[result.reason] };
+  revalidatePath(vendorPath(result.vendorId));
+  return { done };
+}
+
+// Hide a review (T-817c): it leaves the vendor's page, summary and cards; its author sees why
+export async function hideReview(
+  reviewId: string,
+  _state: ModerationFormState,
+  formData: FormData,
+): Promise<ModerationFormState> {
+  const operator = await requireOperator({ vendor: ["suspend"] });
+  const reason = z
+    .string()
+    .trim()
+    .min(1, "Give a reason. The review's author sees it.")
+    .max(HIDE_REASON_MAX, `Keep the reason under ${HIDE_REASON_MAX} characters.`)
+    .safeParse(formData.get("reason") ?? "");
+  if (!reason.success) return { error: reason.error.issues[0]?.message ?? "Check the reason." };
+  return reviewDone(
+    await vendorReviewRepo.setHidden(operator, reviewId, { reason: reason.data }),
+    "Hidden.",
+  );
+}
+
+export async function unhideReview(reviewId: string): Promise<ModerationFormState> {
+  const operator = await requireOperator({ vendor: ["suspend"] });
+  return reviewDone(await vendorReviewRepo.setHidden(operator, reviewId, null), "Shown again.");
 }

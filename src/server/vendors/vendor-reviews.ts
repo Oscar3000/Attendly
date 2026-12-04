@@ -20,9 +20,14 @@ import {
 } from "@/server/repositories/vendor-review.repo";
 import { vendorRepo, type VendorProfile } from "@/server/repositories/vendor.repo";
 import type { ReviewInput } from "@/server/validation/vendor-inquiry.schemas";
-import { REVIEW_EVENT_YEARS_MAX } from "@/lib/vendor-reviews";
+import {
+  NEW_ACCOUNT_DAYS,
+  REVIEW_EVENT_YEARS_MAX,
+  newAccountReviewIds,
+} from "@/lib/vendor-reviews";
 import { absoluteUrl } from "@/lib/utils";
-import { reviewReplyEmail, sendVendorEmails } from "./vendor-emails";
+import { operatorUserRepo } from "@/server/repositories/operator-user.repo";
+import { newAccountReviewsEmail, reviewReplyEmail, sendVendorEmails } from "./vendor-emails";
 import { utcToZonedLocal } from "@/lib/timezones";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -121,7 +126,39 @@ export async function writeReview(
         : `You've already reviewed ${profile.businessName}`,
     );
   }
+  await flagNewAccounts(profile, review.id, now);
   return review;
+}
+
+/**
+ * The new-accounts flag (T-817c): when this review makes a run of reviews from week-old
+ * accounts, the staff who handle reports are emailed, once per run: not when the vendor already
+ * had flagged reviews in the past week. The console marks the reviews either way
+ */
+async function flagNewAccounts(profile: VendorProfile, reviewId: string, now: Date) {
+  const week = NEW_ACCOUNT_DAYS * DAY;
+  // Two weeks back covers every run the new review can be part of
+  const recent = await vendorReviewRepo.flagCandidates(
+    profile.id,
+    new Date(now.getTime() - 2 * week),
+  );
+  if (!newAccountReviewIds(recent).has(reviewId)) return;
+  const before = newAccountReviewIds(recent.filter(({ id }) => id !== reviewId));
+  const alreadyFlagged = recent.some(
+    ({ id, createdAt }) => before.has(id) && createdAt.getTime() >= now.getTime() - week,
+  );
+  if (alreadyFlagged) return;
+
+  const recipients = await operatorUserRepo.staffEmailsWith({ report: ["resolve"] });
+  await sendVendorEmails(
+    ...recipients.map((to) =>
+      newAccountReviewsEmail(
+        to,
+        profile.businessName,
+        absoluteUrl(`/dashboard/operator/vendors/${profile.id}#reviews`),
+      ),
+    ),
+  );
 }
 
 /**

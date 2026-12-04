@@ -6,8 +6,9 @@ import type { ModerationFormState } from "@/app/dashboard/operator/vendors/actio
 import { PendingButton } from "./user-actions";
 
 /**
- * A moderation move with a reason the vendor sees (suspend, revoke verification), or without
- * (reinstate). The server actions check and record it
+ * A moderation move with a reason the vendor sees (suspend, revoke verification) or a review's
+ * author sees (hide, T-817c), or without (reinstate, show again). The server actions check and
+ * record it
  */
 export function ModerationForm({
   id,
@@ -16,6 +17,8 @@ export function ModerationForm({
   action,
   submit,
   withReason,
+  reasonHint = "the vendor sees this",
+  maxReason = 500,
 }: {
   id: string;
   heading: string;
@@ -23,6 +26,9 @@ export function ModerationForm({
   action: (state: ModerationFormState, formData: FormData) => Promise<ModerationFormState>;
   submit: string;
   withReason: boolean;
+  // Who reads the reason
+  reasonHint?: string;
+  maxReason?: number;
 }) {
   const [state, formAction] = useActionState(action, {});
   const reasonId = `${id}-reason`;
@@ -41,14 +47,14 @@ export function ModerationForm({
         {withReason && (
           <div>
             <label htmlFor={reasonId} className="mb-1.5 block text-[15px] font-semibold">
-              Reason <span className="font-normal text-slate">(the vendor sees this)</span>
+              Reason <span className="font-normal text-slate">({reasonHint})</span>
             </label>
             <textarea
               id={reasonId}
               name="reason"
               rows={2}
               required
-              maxLength={500}
+              maxLength={maxReason}
               aria-invalid={state.error ? true : undefined}
               aria-describedby={state.error ? errorId : undefined}
               className={cn(

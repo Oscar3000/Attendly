@@ -52,3 +52,40 @@ export const REVIEW_EVENT_TYPES = [
 
 export const reviewEventTypeLabel = (value: string): string =>
   REVIEW_EVENT_TYPES.find((type) => type.value === value)?.label ?? "Event";
+
+// Hiding a review (T-817c): the operator's reason, which the review's author sees
+export const HIDE_REASON_MAX = 500;
+
+// The abuse flag (T-817c): reviews from accounts at most this old when they wrote them...
+export const NEW_ACCOUNT_DAYS = 7;
+// ...this many of them for one vendor within NEW_ACCOUNT_DAYS of each other
+export const NEW_ACCOUNT_FLAG_MIN = 3;
+
+const DAY = 24 * 60 * 60 * 1000;
+
+export interface FlagCandidate {
+  id: string;
+  createdAt: Date;
+  authorCreatedAt: Date;
+}
+
+/**
+ * Which of one vendor's reviews the new-accounts flag marks: each written by an account at most
+ * a week old, in a run of three or more such reviews within a week of each other. A host's
+ * friends signing up to praise them looks like this; so does a rival's sock puppets
+ */
+export function newAccountReviewIds(reviews: FlagCandidate[]): Set<string> {
+  const window = NEW_ACCOUNT_DAYS * DAY;
+  const fresh = reviews
+    .filter((review) => review.createdAt.getTime() - review.authorCreatedAt.getTime() <= window)
+    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  const flagged = new Set<string>();
+  let start = 0;
+  for (let end = 0; end < fresh.length; end++) {
+    while (fresh[end]!.createdAt.getTime() - fresh[start]!.createdAt.getTime() > window) start++;
+    if (end - start + 1 >= NEW_ACCOUNT_FLAG_MIN) {
+      for (let i = start; i <= end; i++) flagged.add(fresh[i]!.id);
+    }
+  }
+  return flagged;
+}

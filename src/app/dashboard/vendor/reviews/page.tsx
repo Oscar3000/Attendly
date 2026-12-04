@@ -8,6 +8,7 @@ import { regionName } from "@/lib/vendor-countries";
 import { formatRating, ratingLine, reviewEventTypeLabel, reviewerName } from "@/lib/vendor-reviews";
 import { formatEventDate } from "@/lib/timezones";
 import { formatDate } from "@/lib/utils";
+import { LEGAL } from "@/lib/legal";
 import { ReplyForm } from "./reply-form";
 
 export const metadata: Metadata = { title: "Reviews · Attendly" };
@@ -24,7 +25,7 @@ export default async function VendorReviewsPage() {
     vendorReviewRepo.listForOwner(profile.id, now),
   ]);
   const summary = summaries.get(profile.id);
-  const waiting = reviews.filter((review) => !review.vendorReply).length;
+  const waiting = reviews.filter((review) => !review.vendorReply && !review.hidden).length;
 
   return (
     <main className="px-6 pt-12 pb-18">
@@ -84,10 +85,16 @@ export default async function VendorReviewsPage() {
                       Verified booking
                     </span>
                   )}
-                  {!review.vendorReply && (
-                    <span className="rounded-full border-[1.5px] border-ink px-2.5 py-0.5 text-[13px] font-semibold">
-                      Waiting for a reply
+                  {review.hidden ? (
+                    <span className="rounded-full bg-ink px-2.5 py-0.5 text-[13px] font-semibold text-paper">
+                      Hidden by Attendly
                     </span>
+                  ) : (
+                    !review.vendorReply && (
+                      <span className="rounded-full border-[1.5px] border-ink px-2.5 py-0.5 text-[13px] font-semibold">
+                        Waiting for a reply
+                      </span>
+                    )
                   )}
                 </div>
                 <p className="mt-3 whitespace-pre-line">{review.text}</p>
@@ -98,7 +105,16 @@ export default async function VendorReviewsPage() {
                     `, ${formatDate(review.eventDate, { month: "long", year: "numeric", timeZone: "UTC" })}`}{" "}
                   · reviewed {formatEventDate(review.createdAt, "UTC")}
                 </p>
-                {review.vendorReply ? (
+                {review.hidden ? (
+                  <p className="mt-4 text-sm text-slate">
+                    It isn&apos;t on your page or in your rating, so there&apos;s nothing to reply
+                    to. Think it was hidden by mistake? Email{" "}
+                    <a href={`mailto:${LEGAL.contactEmail}`} className="underline">
+                      {LEGAL.contactEmail}
+                    </a>
+                    .
+                  </p>
+                ) : review.vendorReply ? (
                   <div className="mt-4 border-l-[3px] border-line pl-4">
                     <p className="text-sm font-semibold">
                       Your reply

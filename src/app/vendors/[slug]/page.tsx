@@ -53,7 +53,13 @@ async function reviewsFor(
   const now = new Date();
   const [summaries, reviews, form] = await Promise.all([
     vendorReviewRepo.summaries([profile.id], now),
-    vendorReviewRepo.listForVendor(profile.id, all ? REVIEWS_SHOWN_MAX : REVIEWS_SHOWN, now),
+    // The viewer's own hidden reviews too, so they see why (T-817c)
+    vendorReviewRepo.listForVendor(
+      profile.id,
+      all ? REVIEWS_SHOWN_MAX : REVIEWS_SHOWN,
+      now,
+      viewer?.id,
+    ),
     reviewFormState(viewer, profile, now),
   ]);
   const summary = summaries.get(profile.id) ?? null;
