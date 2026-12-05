@@ -63,7 +63,7 @@ async function vendor(slug: string, userId?: string): Promise<VendorProfile> {
 
 const report = (vendorId: string, reporterEmail: string | null = "Watcher@Example.com") =>
   reportRepo.create({
-    vendorId,
+    target: { type: "VENDOR", id: vendorId },
     reason: "STOLEN_PHOTOS",
     details: "These are photos from Lumen Studios' gallery.",
     reporterEmail,

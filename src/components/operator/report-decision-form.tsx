@@ -9,13 +9,21 @@ interface ReportDecisionFormProps {
   reportId: string;
   action: (state: ReportFormState, formData: FormData) => Promise<ReportFormState>;
   maxResolution: number;
+  // A review report whose review is still visible, for owners and admins (T-817d)
+  canHideReview?: boolean;
 }
 
 /**
- * Resolve or dismiss a report with a note for staff (T-707). The server action checks the
+ * Resolve or dismiss a report with a note for staff (T-707), or for a review report hide the
+ * review, the note becoming the reason its author sees (T-817d). The server action checks the
  * permission and records the decision; this only collects input and shows the result
  */
-export function ReportDecisionForm({ reportId, action, maxResolution }: ReportDecisionFormProps) {
+export function ReportDecisionForm({
+  reportId,
+  action,
+  maxResolution,
+  canHideReview = false,
+}: ReportDecisionFormProps) {
   const [state, formAction] = useActionState(action, {});
   const noteId = `resolution-${reportId}`;
   const messageId = `report-message-${reportId}`;
@@ -32,7 +40,10 @@ export function ReportDecisionForm({ reportId, action, maxResolution }: ReportDe
     <form action={formAction} className="flex flex-col gap-2 border-t-[1.5px] border-line pt-4">
       <label htmlFor={noteId} className="text-[15px] font-semibold">
         What you did, or why there&apos;s nothing to do{" "}
-        <span className="font-normal text-slate">(staff only; the reporter isn&apos;t told)</span>
+        <span className="font-normal text-slate">
+          (staff only; the reporter isn&apos;t told
+          {canHideReview && ". Hide the review shows it to the review's author as the reason"})
+        </span>
       </label>
       <textarea
         id={noteId}
@@ -55,6 +66,11 @@ export function ReportDecisionForm({ reportId, action, maxResolution }: ReportDe
         <PendingButton variant="outline" name="decision" value="DISMISSED">
           Dismiss
         </PendingButton>
+        {canHideReview && (
+          <PendingButton variant="danger" name="decision" value="HIDE_REVIEW">
+            Hide the review
+          </PendingButton>
+        )}
       </div>
       {state.error && (
         <p id={messageId} role="alert" className="text-sm text-danger">

@@ -139,6 +139,43 @@ export type ReplyResult =
   | { ok: true; review: { id: string; authorEmail: string; authorName: string } }
   | { ok: false; reason: "missing" | "replied" };
 
+/**
+ * Hide a visible review with a reason its author sees, or show a hidden one again (T-817c),
+ * audited as review.hide / review.unhide, inside the caller's transaction (the reports queue
+ * resolves a report with it, T-817d). Nobody moderates reviews of their own business
+ */
+export async function setReviewHidden(
+  tx: Prisma.TransactionClient,
+  operator: AuditActor,
+  id: string,
+  hide: { reason: string } | null,
+  now = new Date(),
+): Promise<ModerateResult> {
+  const review = await tx.vendorReview.findUnique({
+    where: { id },
+    select: { vendorId: true, authorUserId: true, vendor: { select: { userId: true } } },
+  });
+  if (!review) return { ok: false, reason: "missing" };
+  if (review.vendor.userId === operator.user.id) return { ok: false, reason: "own" };
+
+  const { count } = await tx.vendorReview.updateMany({
+    where: { id, hiddenAt: hide ? null : { not: null } },
+    data: hide
+      ? { hiddenAt: now, hiddenReason: hide.reason }
+      : { hiddenAt: null, hiddenReason: null },
+  });
+  if (count === 0) return { ok: false, reason: "already" };
+
+  await recordOperatorAction(tx, operator, {
+    targetType: "REVIEW",
+    targetId: id,
+    action: hide ? "review.hide" : "review.unhide",
+    note: hide?.reason,
+    metadata: { vendorId: review.vendorId, authorUserId: review.authorUserId },
+  });
+  return { ok: true, vendorId: review.vendorId };
+}
+
 export const vendorReviewRepo = {
   // Each vendor's average, count and verified count, for those with any visible review
   async summaries(vendorIds: string[], now = new Date()): Promise<Map<string, RatingSummary>> {
@@ -220,41 +257,26 @@ export const vendorReviewRepo = {
     }));
   },
 
-  /**
-   * Hide a visible review with a reason its author sees, or show a hidden one again (T-817c),
-   * audited as review.hide / review.unhide. Nobody moderates reviews of their own business
-   */
+  // One of the vendor's reviews the public sees, with its author's name (reporting, T-817d)
+  async findVisible(
+    vendorId: string,
+    id: string,
+  ): Promise<{ id: string; authorName: string } | undefined> {
+    const review = await prisma.vendorReview.findFirst({
+      where: { id, vendorId, hiddenAt: null },
+      select: { id: true, author: { select: { name: true } } },
+    });
+    return review ? { id: review.id, authorName: review.author.name } : undefined;
+  },
+
+  // setReviewHidden() in a transaction of its own (the console's vendor page, T-817c)
   async setHidden(
     operator: AuditActor,
     id: string,
     hide: { reason: string } | null,
     now = new Date(),
   ): Promise<ModerateResult> {
-    return prisma.$transaction(async (tx) => {
-      const review = await tx.vendorReview.findUnique({
-        where: { id },
-        select: { vendorId: true, authorUserId: true, vendor: { select: { userId: true } } },
-      });
-      if (!review) return { ok: false, reason: "missing" };
-      if (review.vendor.userId === operator.user.id) return { ok: false, reason: "own" };
-
-      const { count } = await tx.vendorReview.updateMany({
-        where: { id, hiddenAt: hide ? null : { not: null } },
-        data: hide
-          ? { hiddenAt: now, hiddenReason: hide.reason }
-          : { hiddenAt: null, hiddenReason: null },
-      });
-      if (count === 0) return { ok: false, reason: "already" };
-
-      await recordOperatorAction(tx, operator, {
-        targetType: "REVIEW",
-        targetId: id,
-        action: hide ? "review.hide" : "review.unhide",
-        note: hide?.reason,
-        metadata: { vendorId: review.vendorId, authorUserId: review.authorUserId },
-      });
-      return { ok: true, vendorId: review.vendorId };
-    });
+    return prisma.$transaction((tx) => setReviewHidden(tx, operator, id, hide, now));
   },
 
   /**

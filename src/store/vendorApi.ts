@@ -257,7 +257,17 @@ export const vendorApi = invitationApi.injectEndpoints({
     // "Report this listing" (T-813)
     reportVendorListing: builder.mutation<
       { sent: true },
-      { slug: string; report: { reason: string; details: string; email: string; website: string } }
+      {
+        slug: string;
+        report: {
+          reason: string;
+          details: string;
+          email: string;
+          // Report one of the vendor's reviews instead (T-817d)
+          reviewId?: string;
+          website: string;
+        };
+      }
     >({
       query: ({ slug, report }) => ({
         url: `vendors/${encodeURIComponent(slug)}/reports`,

@@ -21,10 +21,12 @@ const STATUSES = Object.keys(REPORT_STATUS_LABELS) as ReportStatusValue[];
 const BASE = "/dashboard/operator/reports";
 
 /**
- * The reports queue (T-707): listing reports from "Report this listing", new ones oldest first.
- * Each links to the vendor, where suspending lives, and is resolved or dismissed here with a
- * note; both are audited and the reporter is emailed. `?id=` shows one report (the audit trail
- * and staff emails link to it), `?vendor=` every report about one listing
+ * The reports queue (T-707): reports from "Report this listing" and "Report this review"
+ * (T-817d), new ones oldest first. Each links to the vendor, where suspending lives, and is
+ * resolved or dismissed here with a note; a review report can also be resolved by hiding the
+ * review (owners and admins). All audited, and the reporter is emailed. `?id=` shows one report
+ * (the audit trail and staff emails link to it), `?vendor=` every report about one vendor's
+ * listing and reviews
  */
 export default async function ReportsPage({
   searchParams,
@@ -41,7 +43,7 @@ export default async function ReportsPage({
   const page = Math.max(1, Number(params.page) || 1);
 
   const [{ rows, total }, newCount] = await Promise.all([
-    reportRepo.list({ id, status, targetId: vendorId, page }),
+    reportRepo.list({ id, status, vendorId, page }),
     reportRepo.countNew(),
   ]);
   const pageCount = Math.max(1, Math.ceil(total / REPORTS_PAGE_SIZE));
@@ -59,9 +61,9 @@ export default async function ReportsPage({
     <>
       <h1 className="font-display text-4xl leading-none font-extrabold tracking-tight">Reports</h1>
       <p className="mt-2 max-w-[640px] text-slate">
-        Listings people flagged from a vendor&apos;s page. Open the vendor to suspend or revoke
-        them, then resolve the report; dismiss it when nothing is wrong. Either way the reporter, if
-        they left an email, hears that it was looked at.
+        Listings and reviews people flagged from a vendor&apos;s page. Open the vendor to suspend or
+        revoke them, or hide a reported review, then resolve the report; dismiss it when nothing is
+        wrong. Either way the reporter, if they left an email, hears that it was looked at.
       </p>
 
       {id || vendorId ? (
@@ -167,6 +169,7 @@ function ReportCard({
           id={`report-${report.id}`}
           className="mt-1 font-display text-2xl font-extrabold tracking-tight break-words"
         >
+          {report.targetType === "REVIEW" && "Review of "}
           {target ? target.businessName : "A deleted listing"}
         </h2>
         {target && (
@@ -183,13 +186,18 @@ function ReportCard({
               <>
                 {" · "}
                 <Link href={`${BASE}?vendor=${target.id}`} className="underline">
-                  {others} other new {others === 1 ? "report" : "reports"} about them
+                  {others} other new {others === 1 ? "report" : "reports"} about{" "}
+                  {report.targetType === "REVIEW" ? "this review" : "them"}
                 </Link>
               </>
             )}
           </p>
         )}
       </header>
+
+      {report.targetType === "REVIEW" && (
+        <ReviewQuote report={report} vendorId={target?.id ?? null} />
+      )}
 
       <div>
         <p className="font-semibold">{reportReasonLabel(report.reason)}</p>
@@ -230,8 +238,45 @@ function ReportCard({
             reportId={report.id}
             action={decideReport.bind(null, report.id)}
             maxResolution={REPORT_RESOLUTION_MAX}
+            // Hiding a reported review that's still visible (T-817d)
+            canHideReview={
+              canSuspend && report.review !== null && report.review.hiddenReason === null
+            }
           />
         ))}
     </article>
+  );
+}
+
+// The reported review as it is now (T-817d), with a link to it on the vendor's console page
+function ReviewQuote({ report, vendorId }: { report: ReportRow; vendorId: string | null }) {
+  const { review } = report;
+  if (!review) return <p className="text-slate">The review was deleted.</p>;
+  return (
+    <figure className="rounded-xl bg-paper p-3">
+      <p className="font-mono text-[15px]">
+        <span aria-hidden>{"★".repeat(review.rating)}</span>
+        <span className="sr-only">{review.rating} out of 5</span>
+        {review.hiddenReason !== null && (
+          <span className="ml-2 rounded-full bg-ink px-2 py-0.5 text-xs text-paper">Hidden</span>
+        )}
+      </p>
+      <blockquote className="mt-1 whitespace-pre-line break-words">{review.text}</blockquote>
+      <figcaption className="mt-1 text-sm text-slate">
+        {review.authorName}, {formatDate(review.createdAt)}
+        {review.hiddenReason !== null && ` · hidden: ${review.hiddenReason}`}
+        {vendorId && (
+          <>
+            {" · "}
+            <Link
+              href={`/dashboard/operator/vendors/${vendorId}#review-${review.id}`}
+              className="underline"
+            >
+              See it with their other reviews
+            </Link>
+          </>
+        )}
+      </figcaption>
+    </figure>
   );
 }

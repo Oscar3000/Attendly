@@ -1,8 +1,10 @@
 /**
- * Report a vendor listing (T-813), stored for the operator queue (T-707)
- * POST /api/vendors/[slug]/reports - public: { reason, details, email?, website (honeypot) }.
- *   201 { sent: true }; 404 unless listed; 429 past 5 an hour per IP. A signed-in reporter's
- *   account is recorded with the report
+ * Report a vendor listing (T-813), or one of its reviews (T-817d), stored for the operator
+ * queue (T-707)
+ * POST /api/vendors/[slug]/reports - public: { reason, details, email?, reviewId?, website
+ *   (honeypot) }; a review takes the review reasons (REVIEW_REPORT_REASONS). 201 { sent: true };
+ *   404 unless listed, or for a review not visible on this vendor's page; 429 past 5 an hour per
+ *   IP. A signed-in reporter's account is recorded with the report
  */
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/server/auth/current-user";

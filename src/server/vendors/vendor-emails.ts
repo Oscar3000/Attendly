@@ -242,14 +242,20 @@ export function listingReportEmail(
     reason: string;
     details: string;
     reporterEmail: string | null;
+    // A review report (T-817d): whose review it is
+    review?: { authorName: string } | null;
   },
 ): Email {
   return {
     to,
     ...(details.reporterEmail ? { replyTo: details.reporterEmail } : {}),
-    subject: `Listing reported: ${details.businessName}`,
+    subject: details.review
+      ? `Review reported: ${details.businessName}`
+      : `Listing reported: ${details.businessName}`,
     text: [
-      `Someone reported ${details.businessName} (/vendors/${details.slug}).`,
+      details.review
+        ? `Someone reported ${details.review.authorName}'s review of ${details.businessName} (/vendors/${details.slug}).`
+        : `Someone reported ${details.businessName} (/vendors/${details.slug}).`,
       `Reason: ${details.reason}`,
       details.details,
       details.reporterEmail
@@ -266,16 +272,24 @@ export function reportDecidedEmail(
   to: string,
   businessName: string | null,
   resolved: boolean,
+  about: "VENDOR" | "REVIEW" = "VENDOR",
 ): Email {
-  const listing = businessName ? `the listing for ${businessName}` : "a vendor listing";
+  const listing =
+    about === "REVIEW"
+      ? businessName
+        ? `a review of ${businessName}`
+        : "a review"
+      : businessName
+        ? `the listing for ${businessName}`
+        : "a vendor listing";
   return {
     to,
     subject: "Your report to Attendly",
     text: [
       `Thanks for reporting ${listing}. We've looked into it.`,
       resolved
-        ? "We've taken action on the listing. We don't share the details, but your report made a difference."
-        : "We didn't find anything against our vendor terms this time. If something new happens, report it again from the vendor's page.",
+        ? `We've taken action on ${about === "REVIEW" ? "the review" : "the listing"}. We don't share the details, but your report made a difference.`
+        : "We didn't find anything against our terms this time. If something new happens, report it again from the vendor's page.",
       "The Attendly team",
     ].join("\n\n"),
   };
